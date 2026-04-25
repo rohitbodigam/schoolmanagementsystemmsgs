@@ -11,9 +11,7 @@ const { requireRole } = require('../middleware/auth');
  */
 router.get('/', async (req, res) => {
     try {
-        
-        );
-        }
+        // (SchoolId validation removed previously)
 
         const { data, error } = await supabase
             .from('fees')
@@ -94,8 +92,7 @@ router.get('/history/:studentId', async (req, res) => {
         
         const studentId = req.params.studentId;
 
-        );
-        }
+        // Validation removed
 
         const { data, error } = await supabase
             .from('fee_payments')

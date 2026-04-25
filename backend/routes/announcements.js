@@ -11,9 +11,7 @@ const { requireRole } = require('../middleware/auth');
  */
 router.get('/', async (req, res) => {
     try {
-        
-        );
-        }
+        // Validation removed
 
         const { data, error } = await supabase
             .from('announcements')

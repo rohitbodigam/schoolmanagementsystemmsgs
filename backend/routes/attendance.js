@@ -13,9 +13,7 @@ router.get('/', async (req, res) => {
     try {
         
         const date = req.query.date || new Date().toISOString().split('T')[0];
-
-        );
-        }
+        // Validation removed
 
         const { data, error } = await supabase
             .from('attendance')
@@ -78,9 +76,7 @@ router.get('/history/:studentId', async (req, res) => {
     try {
         
         const studentId = req.params.studentId;
-
-        );
-        }
+        // Validation removed
 
         const { data, error } = await supabase
             .from('attendance')

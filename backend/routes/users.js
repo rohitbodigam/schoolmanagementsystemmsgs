@@ -47,7 +47,7 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
             .from('users')
             .insert({
                 user_id: userId, password_hash: passwordHash, role, name, email,
-                || req.user.schoolId,
+                // school_id removed
                 school_name: schoolName || req.user.schoolName,
                 subject, class: cls, status: 'active'
             })
