@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src 'self' https://cmxpyivlzsrribucdial.supabase.co http://localhost:3000; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - School Management System</title>
+    <meta name="description" content="Modern School Management System Login">
+    <link rel="stylesheet" href="css/auth.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        /* Demo Credentials Panel */
+        .demo-panel {
+            background: linear-gradient(135deg, #f0f4ff 0%, #f5f0ff 100%);
+            border: 1px solid #d4d8f7;
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 20px;
+        }
+        .demo-panel h4 {
+            font-size: 13px;
+            font-weight: 700;
+            color: #4B5563;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .demo-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .demo-item {
+            background: #fff;
+            border-radius: 8px;
+            padding: 10px 12px;
+            cursor: pointer;
+            border: 1px solid #e5e7eb;
+            transition: border-color .2s, box-shadow .2s;
+        }
+        .demo-item:hover {
+            border-color: #6366F1;
+            box-shadow: 0 2px 8px rgba(99,102,241,.15);
+        }
+        .demo-role {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            margin-bottom: 4px;
+        }
+        .demo-cred {
+            font-size: 11.5px;
+            color: #6B7280;
+            line-height: 1.6;
+        }
+        .demo-cred code {
+            background: #f3f4f6;
+            border-radius: 4px;
+            padding: 1px 4px;
+            font-size: 11px;
+            color: #374151;
+        }
+        .demo-hint {
+            font-size: 11px;
+            color: #9CA3AF;
+            text-align: center;
+            margin-top: 8px;
+        }
+        .no-account-note {
+            font-size: 12.5px;
+            color: #6B7280;
+            text-align: center;
+            margin-top: 16px;
+            padding: 10px;
+            background: #FEF3C7;
+            border-radius: 8px;
+            border: 1px solid #FDE68A;
+        }
+        .no-account-note i { color: #D97706; }
+    </style>
+</head>
+<body class="auth-page">
+    <div class="auth-container">
+        <!-- Brand -->
+        <div class="auth-brand">
+                <div class="login-brand" style="text-align:center;margin-bottom:30px">
+                    <i class="bi bi-mortarboard-fill" style="font-size:3rem;color:var(--primary)"></i>
+                    <h1 style="font-size:1.8rem;margin-top:10px">School Management</h1>
+                    <p style="color:var(--text-muted)">Professional Administrator Portal</p>
+                </div>
+        </div>
+
+        <!-- Login Card -->
+        <div class="auth-card">
+            <h2>Welcome back</h2>
+            <p class="subtitle">Sign in with your administrator-assigned credentials</p>
+
+            <!-- Alert -->
+            <div class="auth-alert" id="loginAlert">
+                <i class="bi bi-exclamation-circle"></i>
+                <span id="loginAlertText"></span>
+            </div>
+
+            <form id="loginForm" onsubmit="return handleLogin(event)">
+                <!-- User ID -->
+                <div class="form-group">
+                    <label>User ID</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="loginUserId" placeholder="Enter your user ID" required autocomplete="username">
+                        <i class="bi bi-person"></i>
+                    </div>
+                </div>
+
+                <!-- Password -->
+                <div class="form-group">
+                    <label>Password</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="loginPassword" placeholder="Enter your password" required autocomplete="current-password">
+                        <i class="bi bi-lock"></i>
+                        <button type="button" class="toggle-password" onclick="togglePassword('loginPassword', this)">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Role Selection -->
+                <div class="form-group">
+                    <label>Login As</label>
+                    <div class="input-wrapper">
+                        <select id="loginRole" required>
+                            <option value="" disabled selected>Select your role</option>
+                            <option value="superadmin">Super Admin</option>
+                            <option value="schooladmin">School Admin</option>
+                            <option value="teacher">Teacher</option>
+                            <option value="student">Student</option>
+                        </select>
+                        <i class="bi bi-person-badge"></i>
+                    </div>
+                </div>
+
+                <!-- Options row -->
+                <div class="form-options">
+                    <label>
+                        <input type="checkbox" id="rememberMe">
+                        Remember me
+                    </label>
+                    <a href="forgot-password.html">Forgot password?</a>
+                </div>
+
+                <!-- Submit -->
+                <button type="submit" class="auth-btn">
+                    <i class="bi bi-box-arrow-in-right"></i>&nbsp; Sign In
+                </button>
+            </form>
+
+            <!-- No open signup notice -->
+            <div class="no-account-note">
+                <i class="bi bi-shield-lock"></i>
+                &nbsp;Accounts are created by your administrator. Contact your school admin for access.
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Supabase SDK (loaded before our scripts) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="js/supabase-client.js?v=5"></script>
+    <script src="js/api.js?v=5"></script>
+    <script src="js/db.js?v=5"></script>
+    <script src="js/data.js?v=5"></script>
+    <script src="js/auth-store.js?v=5"></script>
+    <script src="js/auth.js?v=5"></script>
+</body>
+</html>

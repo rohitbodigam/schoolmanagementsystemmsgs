@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src 'self' https://cmxpyivlzsrribucdial.supabase.co http://localhost:3000; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - School Management System</title>
+    <meta name="description" content="Modern School Management System">
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/pages.css">
+
+    <!-- Bootstrap Icons CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-logo" id="brandLogo">
+                    <i class="bi bi-mortarboard-fill"></i>
+                </div>
+                <div class="sidebar-brand-text">
+                    <h2 id="brandTitle">School Name</h2>
+                    <span id="brandSubtitle">Location</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-menu" id="sidebarMenu">
+                <!-- Menu items injected by JS based on role -->
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user" id="sidebarUser" onclick="navigateTo('settings')">
+                    <div class="sidebar-user-avatar" id="sidebarAvatar">U</div>
+                    <div class="sidebar-user-info">
+                        <h4 id="sidebarUserName">User</h4>
+                        <span id="sidebarUserRole">Role</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="header-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">
+                        <i class="bi bi-list"></i>
+                    </button>
+                    <div>
+                        <h1 class="page-title" id="pageTitle">Dashboard</h1>
+                        <span class="header-breadcrumb" id="breadcrumb">Home</span>
+                    </div>
+                </div>
+
+                <div class="header-right">
+                    <!-- Search -->
+                    <div class="header-search">
+                        <input type="text" placeholder="Search anything..." id="globalSearch"
+                            onkeyup="handleSearch(this.value)">
+                        <i class="bi bi-search"></i>
+                    </div>
+
+                    <!-- Theme toggle -->
+                    <button class="header-icon-btn theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+                        <i class="bi bi-moon" id="themeIcon"></i>
+                    </button>
+
+                    <!-- Notifications -->
+                    <button class="header-icon-btn" onclick="toggleNotifications()" title="Notifications">
+                        <i class="bi bi-bell"></i>
+                        <span class="notification-dot" id="notifDot"></span>
+                    </button>
+
+                    <!-- User -->
+                    <div class="header-user" onclick="navigateTo('settings')">
+                        <div class="header-user-avatar" id="headerAvatar">U</div>
+                        <span id="headerUserName">User</span>
+                    </div>
+
+                    <!-- Logout -->
+                    <button class="header-icon-btn" onclick="handleLogout()" title="Logout">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <div class="content-area fade-in" id="contentArea">
+                <!-- Page content rendered by JS -->
+                <div class="empty-state">
+                    <i class="bi bi-arrow-repeat" style="animation:spin 1s linear infinite"></i>
+                    <h3>Loading...</h3>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Notification Panel -->
+    <div class="notification-panel" id="notificationPanel">
+        <div class="notification-panel-header">
+            <h3>Notifications</h3>
+            <button class="notification-panel-close" onclick="toggleNotifications()">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="notification-list" id="notificationList">
+            <!-- Notifications injected by JS -->
+        </div>
+    </div>
+
+    <!-- Overlay for mobile sidebar & notifications -->
+    <div class="overlay" id="overlay" onclick="closeOverlays()"></div>
+
+    <!-- Modal Container (used by various pages) -->
+    <div class="modal fade" id="appModal" tabindex="-1" style="display:none">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">Modal</h5>
+                    <button type="button" class="notification-panel-close" onclick="closeModal()">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+                <div class="modal-body" id="modalBody" style="max-height:65vh;overflow-y:auto;padding:20px">
+                    <!-- Modal content injected by JS -->
+                </div>
+                <div class="modal-footer" id="modalFooter"
+                    style="position:sticky;bottom:0;background:var(--bg-card, #1e2235);border-top:1px solid var(--border-light, #2a3040)">
+                    <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+                    <button class="btn btn-primary" id="modalAction">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="overlay" id="modalOverlay" onclick="closeModal()" style="z-index:1900"></div>
+
+    <!-- Spin animation -->
+    <style>
+        @keyframes spin {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .modal.show {
+            display: flex !important;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+
+        .modal-dialog {
+            max-width: 540px;
+            width: 90%;
+        }
+    </style>
+
+    <!-- Scripts -->
+    <!-- Supabase SDK (loaded first) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="js/supabase-client.js?v=10"></script>
+    <script src="js/api.js?v=10"></script>
+    <script src="js/db.js?v=10"></script>
+    <script src="js/auth-store.js?v=10"></script>
+    <script src="js/data.js?v=10"></script>
+    <script src="js/components.js?v=10"></script>
+    <!-- Page registry must be defined before page modules -->
+    <script>
+        const pageRenderers = {};
+        function registerPage(name, renderFn) { pageRenderers[name] = renderFn; }
+    </script>
+    <script src="js/pages/super-admin.js?v=10"></script>
+    <script src="js/pages/school-admin.js?v=10"></script>
+    <script src="js/pages/teacher.js?v=10"></script>
+    <script src="js/pages/student.js?v=10"></script>
+    <script src="js/pages/fees.js?v=10"></script>
+    <script src="js/pages/attendance.js?v=10"></script>
+    <script src="js/pages/marks.js?v=10"></script>
+    <script src="js/pages/bonafide.js?v=10"></script>
+    <script src="js/pages/reports.js?v=10"></script>
+    <script src="js/pages/settings.js?v=10"></script>
+    <script src="js/pages/support.js?v=10"></script>
+    <script src="js/pages/classes.js?v=10"></script>
+    <script src="js/app.js?v=10"></script>
+</body>
+
+</html>
