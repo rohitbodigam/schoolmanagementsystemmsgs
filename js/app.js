@@ -234,16 +234,29 @@ async function navigateTo(pageId, subTab = null) {
     let targetPage = menuItem ? menuItem.page : pageId;
     let targetTab = subTab || (menuItem ? menuItem.tab : null);
 
-    // Handle tab shortcuts for schooladmin / superadmin
-    if (!menuItem) {
+    // Handle aliases & shortcuts
+    if (pageId === 'ai' || pageId === 'ai-assistant' || targetPage === 'ai') {
+        targetPage = 'ai-assistant';
+    } else if (pageId === 'profile') {
+        targetPage = 'settings';
+        targetTab = 'profile';
+    } else if (pageId === 'homework') {
+        targetPage = 'teacher-dashboard';
+        targetTab = 'homework';
+    } else if (!menuItem) {
         if (['students', 'teachers', 'subjects', 'announcements', 'accounts', 'promotions', 'events', 'calendar', 'academic-years'].includes(pageId)) {
-            targetPage = currentRole === 'schooladmin' ? 'schooladmin-dashboard' : 'superadmin-dashboard';
+            targetPage = currentRole === 'student' ? 'student-dashboard' :
+                         currentRole === 'superadmin' ? 'superadmin-dashboard' : 'schooladmin-dashboard';
             targetTab = pageId === 'events' ? 'calendar' : pageId;
             menuItem = menu.find(m => m.id === pageId || m.tab === pageId);
-        } else if (['schools', 'plans', 'subscriptions'].includes(pageId)) {
+        } else if (['schools', 'plans', 'subscriptions', 'analytics'].includes(pageId)) {
             targetPage = 'superadmin-dashboard';
             targetTab = pageId;
             menuItem = menu.find(m => m.id === pageId || m.tab === pageId);
+        } else if (pageId === 'dashboard') {
+            targetPage = currentRole === 'superadmin' ? 'superadmin-dashboard' :
+                         currentRole === 'teacher' ? 'teacher-dashboard' :
+                         currentRole === 'student' ? 'student-dashboard' : 'schooladmin-dashboard';
         }
     }
 

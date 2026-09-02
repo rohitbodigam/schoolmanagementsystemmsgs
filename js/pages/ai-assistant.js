@@ -25,7 +25,7 @@ async function checkAIStatus() {
 }
 
 // ── Register the page ─────────────────────────────────────────
-registerPage('ai-assistant', async function (tab) {
+async function renderAIAssistantView(tab) {
     await checkAIStatus();
 
     const activeTab = tab || 'chat';
@@ -57,7 +57,10 @@ registerPage('ai-assistant', async function (tab) {
             ${activeTab === 'chat' ? renderChatTab() : activeTab === 'announce' ? renderAnnounceTab() : renderInsightsTab()}
         </div>
     </div>`;
-});
+}
+
+registerPage('ai-assistant', renderAIAssistantView);
+registerPage('ai', renderAIAssistantView);
 
 function switchAITab(tab) {
     // Update tab buttons
@@ -226,18 +229,6 @@ async function sendAIChat() {
     input.disabled = false;
     input.focus();
 }
-            const errorMsg = res.data?.error || res.error || 'Failed to get AI response';
-            messagesDiv.innerHTML += renderChatMessage('assistant', '⚠️ ' + errorMsg);
-        }
-    } catch (err) {
-        document.getElementById(thinkingId)?.remove();
-        messagesDiv.innerHTML += renderChatMessage('assistant', '⚠️ Network error. Please check your connection.');
-    }
-
-    messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    input.disabled = false;
-    input.focus();
-}
 
 function clearAIChat() {
     aiChatHistory = [];
@@ -245,21 +236,21 @@ function clearAIChat() {
     if (messagesDiv) {
         messagesDiv.innerHTML = `
         <div class="ai-welcome">
-            <div class="ai-welcome-icon"><i class="bi bi-robot"></i></div>
-            <h3>Hi! I'm SchoolSync AI</h3>
-            <p>I can help you with questions about students, attendance, fees, and more. Just ask!</p>
+            <div class="ai-welcome-icon"><i class="bi bi-stars" style="color:var(--primary);font-size:2.5rem;"></i></div>
+            <h3>Gemini AI Universal Assistant</h3>
+            <p>Ask anything — from school analytics & student records to general knowledge, coding, science, lesson planning & creative writing!</p>
             <div class="ai-suggestions">
-                <button class="ai-suggestion-chip" onclick="askAISuggestion('How many students have low attendance this month?')">
-                    <i class="bi bi-calendar-check"></i> Attendance overview
+                <button class="ai-suggestion-chip" onclick="askAISuggestion('Explain Quantum Physics in simple terms')">
+                    <i class="bi bi-cpu"></i> Quantum Physics
                 </button>
-                <button class="ai-suggestion-chip" onclick="askAISuggestion('Which students have pending fee dues?')">
-                    <i class="bi bi-cash-coin"></i> Pending fees
+                <button class="ai-suggestion-chip" onclick="askAISuggestion('Write a Python function to sort student marks by rank')">
+                    <i class="bi bi-code-slash"></i> Python Coding
                 </button>
-                <button class="ai-suggestion-chip" onclick="askAISuggestion('Give me a summary of academic performance')">
-                    <i class="bi bi-clipboard-data"></i> Academic summary
+                <button class="ai-suggestion-chip" onclick="askAISuggestion('Give me an attendance and fee collection summary for St. Ignatius Academy')">
+                    <i class="bi bi-clipboard-data"></i> School Analytics
                 </button>
-                <button class="ai-suggestion-chip" onclick="askAISuggestion('What are the key areas that need attention in my school?')">
-                    <i class="bi bi-exclamation-triangle"></i> Areas of concern
+                <button class="ai-suggestion-chip" onclick="askAISuggestion('Draft a welcoming speech for the Annual School Science Expo')">
+                    <i class="bi bi-mic"></i> Speech / Essay
                 </button>
             </div>
         </div>`;
