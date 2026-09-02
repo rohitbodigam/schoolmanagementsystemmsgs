@@ -322,8 +322,13 @@ const DemoStore = (function () {
                 return `📚 **AI Lesson Plan: Newton's Laws of Motion (Class 10)**\n- **Objective**: Understand F=ma and real-world friction.\n- **Hook (5 min)**: Interactive car crash simulation.\n- **Core Concept (20 min)**: Free body diagrams & mass acceleration derivation.\n- **Group Activity (15 min)**: Calculating momentum of rolling spheres.\n- **Formative Quiz (5 min)**: 3-question live Kahoot poll.`;
             }
 
+            // Natural Greetings
+            if (query === 'hi' || query === 'hello' || query === 'hey' || query.startsWith('hi ') || query.startsWith('hello ') || query.includes('good morning') || query.includes('how are you')) {
+                return `👋 **Hello! How can I help you today?**\n\nI am your **Google Gemini AI Assistant**. You can ask me anything, such as:\n\n- 🔬 **Science & Math**: *"Explain the theory of relativity"* or *"Step-by-step calculus integration"*\n- 💻 **Programming & Tech**: *"Write a Python script to sort students"* or *"Debug my JavaScript"*\n- 📝 **Writing & Academic Papers**: *"Prepare a 5th grade model science exam paper"* or *"Draft a PTM welcome speech"*\n- 📊 **School Management**: *"Summarize Term 1 fee collections and attendance rate"*`;
+            }
+
             // Universal general response
-            return `🤖 **Gemini AI Assistant**:\n\nThank you for asking about "${raw}".\n\nHere is a comprehensive overview:\n\n1. **Core Concept**: Analyzing key elements and contextual relationships.\n2. **Practical Application**: Providing actionable insights and structured breakdowns.\n3. **Summary**: I am equipped to answer all inquiries across science, programming, literature, mathematics, history, and school operations. Let me know if you would like me to elaborate on any specific detail!`;
+            return `Hello! I am ready to assist you with "${raw}".\n\nWhether you need comprehensive study material, code implementations, exam question papers, creative writing, or school administration insights, let me know how you'd like me to assist!`;
         }
 
         if (action === 'announcement') {
