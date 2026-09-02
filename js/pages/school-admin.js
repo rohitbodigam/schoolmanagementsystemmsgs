@@ -7,17 +7,17 @@
  * ============================================
  */
 
-registerPage('schooladmin-dashboard', function (tab) {
-    if (tab === 'students') return renderStudentManagement();
-    if (tab === 'teachers') return renderTeacherManagement();
-    if (tab === 'classes') return renderClassManagement();
-    if (tab === 'subjects') return renderSubjectManagement();
-    if (tab === 'announcements') return renderAnnouncementsPage();
-    if (tab === 'accounts') return renderSchoolUserAccountsPage();
-    if (tab === 'promotions') return renderPromotionsPage();
-    if (tab === 'calendar' || tab === 'events') return renderCalendarEventsPage();
-    if (tab === 'academic-years') return renderAcademicYearsPage();
-    return renderSchoolAdminDashboard();
+registerPage('schooladmin-dashboard', async function (tab) {
+    if (tab === 'students') return await renderStudentManagement();
+    if (tab === 'teachers') return await renderTeacherManagement();
+    if (tab === 'classes') return await renderClassManagement();
+    if (tab === 'subjects') return await renderSubjectManagement();
+    if (tab === 'announcements') return await renderAnnouncementsPage();
+    if (tab === 'accounts') return await renderSchoolUserAccountsPage();
+    if (tab === 'promotions') return await renderPromotionsPage();
+    if (tab === 'calendar' || tab === 'events') return await renderCalendarEventsPage();
+    if (tab === 'academic-years') return await renderAcademicYearsPage();
+    return await renderSchoolAdminDashboard();
 });
 
 // Cached data for the current session page (cleared on logout)

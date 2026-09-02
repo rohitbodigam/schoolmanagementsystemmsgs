@@ -86,8 +86,14 @@ const API = (function () {
         if (path === '/fees/me') {
             return { data: [DemoStore.fees[0]], status: 200 };
         }
+        if (path.startsWith('/fees/payments')) {
+            return { data: [], status: 200 };
+        }
         if (path.startsWith('/fees')) {
             return { data: DemoStore.fees, status: 200 };
+        }
+        if (path.startsWith('/fee-terms')) {
+            return { data: [], status: 200 };
         }
 
         // Attendance
@@ -98,12 +104,15 @@ const API = (function () {
             return { data: DemoStore.attendanceRecords, status: 200 };
         }
 
-        // Marks
+        // Marks & Exams
         if (path === '/marks/me') {
             return { data: DemoStore.marks, status: 200 };
         }
         if (path.startsWith('/marks')) {
             return { data: DemoStore.marks, status: 200 };
+        }
+        if (path.startsWith('/exams')) {
+            return { data: DemoStore.exams, status: 200 };
         }
 
         // Announcements
@@ -119,6 +128,78 @@ const API = (function () {
             return { data: DemoStore.subjects, status: 200 };
         }
 
+        // Academic Years
+        if (path === '/academic-years/current') {
+            return { data: DemoStore.academicYears[0], status: 200 };
+        }
+        if (path.startsWith('/academic-years')) {
+            return { data: DemoStore.academicYears, status: 200 };
+        }
+
+        // Calendar Events
+        if (path.startsWith('/events')) {
+            return { data: DemoStore.events, status: 200 };
+        }
+
+        // Holidays
+        if (path.startsWith('/holidays')) {
+            return { data: DemoStore.holidays, status: 200 };
+        }
+
+        // Student Promotions
+        if (path.startsWith('/promotions/preview')) {
+            return {
+                data: {
+                    preview: DemoStore.students.map(s => ({
+                        studentId: s.id,
+                        name: s.name,
+                        class: s.class,
+                        phone: s.phone,
+                        roll: s.roll,
+                        gpa: '3.8',
+                        attendance: s.attendance || 95,
+                        eligible: true
+                    }))
+                },
+                preview: DemoStore.students.map(s => ({
+                    studentId: s.id,
+                    name: s.name,
+                    class: s.class,
+                    phone: s.phone,
+                    roll: s.roll,
+                    gpa: '3.8',
+                    attendance: s.attendance || 95,
+                    eligible: true
+                })),
+                status: 200
+            };
+        }
+        if (path.startsWith('/promotions')) {
+            return { data: { success: true, message: 'Promotions processed successfully' }, status: 200 };
+        }
+
+        // Messaging & SMS
+        if (path === '/messages/templates') {
+            return { data: DemoStore.messageTemplates, status: 200 };
+        }
+        if (path === '/messages/history') {
+            return { data: DemoStore.messageHistory, status: 200 };
+        }
+        if (path === '/messages/preferences') {
+            return { data: DemoStore.messagePreferences, status: 200 };
+        }
+        if (path.startsWith('/messages')) {
+            return { data: { success: true, count: 1 }, status: 200 };
+        }
+
+        // WhatsApp Service
+        if (path.startsWith('/whatsapp/status')) {
+            return { data: { status: 'connected', phone: '+1 (212) 555-0144', state: 'authenticated', provider: 'WASender API' }, status: 200 };
+        }
+        if (path.startsWith('/whatsapp')) {
+            return { data: { success: true, message: 'WhatsApp command simulated' }, status: 200 };
+        }
+
         // AI Assistant
         if (path === '/ai/status') {
             return { data: { status: 'online', model: 'Gemini 1.5 Pro / SchoolSync AI' }, status: 200 };
@@ -131,6 +212,10 @@ const API = (function () {
         }
         if (path === '/ai/insights') {
             return { data: DemoStore.getAiResponse('insights', body), status: 200 };
+        }
+        if (path === '/ai/timetable') {
+            const aiRes = DemoStore.getAiResponse('timetable', body);
+            return { data: aiRes, success: true, grid: aiRes.grid, status: 200 };
         }
 
         // Generic fallback for any other path

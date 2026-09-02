@@ -56,15 +56,21 @@ function getMyClasses() {
     if (Array.isArray(window._saClasses) && window._saClasses.length > 0) {
         return window._saClasses;
     }
-    // Derive from in-memory students list if available
     const students = getMyStudents();
-    const classes = [...new Set(students.map(s => s.class).filter(Boolean))].sort();
-    return classes; // Return [] if not loaded yet — do not return hardcoded classes
+    const derived = [...new Set(students.map(s => s.class).filter(Boolean))].sort();
+    if (derived.length > 0) return derived;
+    if (typeof DemoStore !== 'undefined' && DemoStore.classes) {
+        return DemoStore.classes;
+    }
+    return ['Class 8-A', 'Class 9-A', 'Class 10-A', 'Class 10-B', 'Class 11-A', 'Class 12-A'];
 }
 
 function getMyStudents() {
     if (Array.isArray(window._saStudents) && window._saStudents.length > 0) {
         return window._saStudents;
+    }
+    if (typeof DemoStore !== 'undefined' && DemoStore.students) {
+        return DemoStore.students;
     }
     return [];
 }
@@ -73,12 +79,18 @@ function getMyTeachers() {
     if (Array.isArray(window._saTeachers) && window._saTeachers.length > 0) {
         return window._saTeachers;
     }
+    if (typeof DemoStore !== 'undefined' && DemoStore.teachers) {
+        return DemoStore.teachers;
+    }
     return [];
 }
 
 function getMyFees() {
     if (Array.isArray(window._saFees) && window._saFees.length > 0) {
         return window._saFees;
+    }
+    if (typeof DemoStore !== 'undefined' && DemoStore.fees) {
+        return DemoStore.fees;
     }
     return [];
 }

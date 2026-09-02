@@ -272,9 +272,13 @@ async function navigateTo(pageId, subTab = null) {
 
     const renderer = pageRenderers[targetPage] || pageRenderers[pageId];
     if (renderer) {
-        // Renderer may be sync or async — await handles both
-        const result = renderer(targetTab);
-        contentArea.innerHTML = (result instanceof Promise) ? await result : result;
+        try {
+            const result = renderer(targetTab);
+            contentArea.innerHTML = (result instanceof Promise) ? await result : result;
+        } catch (err) {
+            console.error('[App] Page render error for ' + pageId + ':', err);
+            contentArea.innerHTML = Components.emptyState('exclamation-triangle', 'Error Loading Page', 'An error occurred while loading this section: ' + (err.message || ''));
+        }
     } else {
         contentArea.innerHTML = Components.emptyState('tools', 'Page Not Found', 'This page is under construction.');
     }

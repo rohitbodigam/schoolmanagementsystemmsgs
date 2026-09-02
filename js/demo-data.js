@@ -177,13 +177,77 @@ const DemoStore = (function () {
         { id: 6, name: 'Biology', code: 'BIO101', type: 'Core', classes: ['Class 9-A', 'Class 10-B', 'Class 11-A'] }
     ];
 
-    // ── Marks Database ────────────────────────────────────────
-    const marks = [
-        { id: 1, studentId: 101, studentName: 'Alex Rivera', class: 'Class 10-A', examName: 'Term 1 Mid-Term', subject: 'Mathematics', marks: 94, maxMarks: 100, grade: 'A+' },
-        { id: 2, studentId: 101, studentName: 'Alex Rivera', class: 'Class 10-A', examName: 'Term 1 Mid-Term', subject: 'Physics', marks: 88, maxMarks: 100, grade: 'A' },
-        { id: 3, studentId: 101, studentName: 'Alex Rivera', class: 'Class 10-A', examName: 'Term 1 Mid-Term', subject: 'Chemistry', marks: 91, maxMarks: 100, grade: 'A+' },
-        { id: 4, studentId: 101, studentName: 'Alex Rivera', class: 'Class 10-A', examName: 'Term 1 Mid-Term', subject: 'Computer Science', marks: 98, maxMarks: 100, grade: 'O' },
-        { id: 5, studentId: 101, studentName: 'Alex Rivera', class: 'Class 10-A', examName: 'Term 1 Mid-Term', subject: 'English', marks: 86, maxMarks: 100, grade: 'A' }
+    // ── Exams & Results Database ──────────────────────────────
+    const exams = [
+        {
+            id: 1,
+            name: 'Term 1 Mid-Term Examination',
+            class: '10-A',
+            academicYear: '2025-26',
+            totalMarks: 500,
+            subjects: ['Mathematics', 'Physics', 'Chemistry', 'English', 'Computer Science'],
+            results: [
+                { studentId: 101, studentName: 'Alex Rivera', roll: '101', totalObtained: 467, maxTotal: 500, percentage: 93.4, grade: 'A+', rank: 2, marks: { 'Mathematics': 94, 'Physics': 88, 'Chemistry': 91, 'English': 86, 'Computer Science': 98 } },
+                { studentId: 102, studentName: 'Sophia Chen', roll: '102', totalObtained: 485, maxTotal: 500, percentage: 97.0, grade: 'O', rank: 1, marks: { 'Mathematics': 99, 'Physics': 96, 'Chemistry': 95, 'English': 97, 'Computer Science': 98 } },
+                { studentId: 103, studentName: 'Liam Patel', roll: '103', totalObtained: 412, maxTotal: 500, percentage: 82.4, grade: 'A', rank: 4, marks: { 'Mathematics': 85, 'Physics': 80, 'Chemistry': 82, 'English': 81, 'Computer Science': 84 } },
+                { studentId: 104, studentName: 'Emma Watson', roll: '104', totalObtained: 448, maxTotal: 500, percentage: 89.6, grade: 'A+', rank: 3, marks: { 'Mathematics': 92, 'Physics': 87, 'Chemistry': 89, 'English': 90, 'Computer Science': 90 } }
+            ]
+        },
+        {
+            id: 2,
+            name: 'Quarterly Progress Assessment 2026',
+            class: '9-A',
+            academicYear: '2025-26',
+            totalMarks: 300,
+            subjects: ['Mathematics', 'Science', 'English'],
+            results: [
+                { studentId: 107, studentName: 'Ethan Davis', roll: '107', totalObtained: 275, maxTotal: 300, percentage: 91.6, grade: 'A+', rank: 1, marks: { 'Mathematics': 95, 'Science': 90, 'English': 90 } },
+                { studentId: 108, studentName: 'Ava Martinez', roll: '108', totalObtained: 268, maxTotal: 300, percentage: 89.3, grade: 'A+', rank: 2, marks: { 'Mathematics': 88, 'Science': 92, 'English': 88 } }
+            ]
+        }
+    ];
+
+    // ── Academic Years ────────────────────────────────────────
+    const academicYears = [
+        { id: 1, name: '2025-26', is_current: true, isCurrent: true, startDate: '2025-06-01', endDate: '2026-04-30', status: 'active' },
+        { id: 2, name: '2024-25', is_current: false, isCurrent: false, startDate: '2024-06-01', endDate: '2025-04-30', status: 'completed' },
+        { id: 3, name: '2026-27 (Upcoming)', is_current: false, isCurrent: false, startDate: '2026-06-01', endDate: '2027-04-30', status: 'planning' }
+    ];
+
+    // ── Calendar Events ───────────────────────────────────────
+    const events = [
+        { id: 1, title: 'Annual Sports Meet 2026', description: 'Inter-house athletic competitions & medal ceremony', event_type: 'sports', startDate: '2026-09-15', endDate: '2026-09-16', start_date: '2026-09-15', end_date: '2026-09-16', color: '#10B981' },
+        { id: 2, title: 'Term 1 Mid-Term Examination', description: 'Mandatory exams for Classes 8 through 12', event_type: 'exam', startDate: '2026-09-22', endDate: '2026-09-29', start_date: '2026-09-22', end_date: '2026-09-29', color: '#EF4444' },
+        { id: 3, title: 'Robotics & STEM Exhibition', description: 'Student innovation showcase with live demos', event_type: 'cultural', startDate: '2026-10-05', endDate: '2026-10-05', start_date: '2026-10-05', end_date: '2026-10-05', color: '#6366F1' },
+        { id: 4, title: 'Parent-Teacher Meeting', description: 'Term 1 progress card review & mentoring', event_type: 'meeting', startDate: '2026-10-12', endDate: '2026-10-12', start_date: '2026-10-12', end_date: '2026-10-12', color: '#F59E0B' }
+    ];
+
+    // ── Messaging Templates & History ─────────────────────────
+    const messageTemplates = [
+        { id: 1, title: 'Fee Due Reminder', channel: 'whatsapp', content: 'Dear Parent, the fee of ₹{amount} for {student_name} is due by {due_date}. Please pay via the SchoolSync parent portal.', category: 'Fee' },
+        { id: 2, title: 'Daily Absence Notification', channel: 'whatsapp', content: 'Dear Parent, your ward {student_name} was marked absent today ({date}). Please contact the school if this was unexpected.', category: 'Attendance' },
+        { id: 3, title: 'Exam Hall Ticket Published', channel: 'sms', content: 'Dear Parent, hall tickets for {exam_name} are now available for download on the student portal.', category: 'Exam' },
+        { id: 4, title: 'School Closed Notice', channel: 'whatsapp', content: 'Notice: School will remain closed tomorrow ({date}) due to {reason}. Online classes will proceed as scheduled.', category: 'Notice' }
+    ];
+
+    const messageHistory = [
+        { id: 1, recipient: '+1 (555) 0102', recipient_name: 'Marcus Rivera', channel: 'whatsapp', content: 'Fee payment receipt for ₹45,000 confirmed for Alex Rivera.', status: 'delivered', created_at: '2026-08-30 10:14' },
+        { id: 2, recipient: '+1 (555) 0104', recipient_name: 'David Chen', channel: 'whatsapp', content: 'Term 1 Mid-Term marksheet published for Sophia Chen.', status: 'delivered', created_at: '2026-08-29 15:30' },
+        { id: 3, recipient: '+1 (555) 0110', recipient_name: 'Thomas Miller', channel: 'whatsapp', content: 'Term 1 fee reminder for Noah Miller (Class 10-B).', status: 'sent', created_at: '2026-08-28 09:00' },
+        { id: 4, recipient: '+1 (555) 0118', recipient_name: 'Elena Garcia', channel: 'sms', content: 'Parent-Teacher conference scheduled for this Saturday.', status: 'delivered', created_at: '2026-08-27 11:20' }
+    ];
+
+    const messagePreferences = [
+        { id: 1, channel: 'whatsapp', enabled: true, autoFeeAlerts: true, autoAttendanceAlerts: true, autoExamAlerts: true },
+        { id: 2, channel: 'sms', enabled: true, fallbackToSMS: true }
+    ];
+
+    // ── Holidays Database ─────────────────────────────────────
+    const holidays = [
+        { id: 1, name: 'Independence Day', fromDate: '2026-07-04', toDate: '2026-07-04', description: 'National Holiday' },
+        { id: 2, name: 'Labor Day', fromDate: '2026-09-07', toDate: '2026-09-07', description: 'School Closed' },
+        { id: 3, name: 'Thanksgiving Break', fromDate: '2026-11-26', toDate: '2026-11-28', description: 'Holiday Break' },
+        { id: 4, name: 'Winter Vacation', fromDate: '2026-12-23', toDate: '2027-01-03', description: 'Winter Holidays' }
     ];
 
     // ── Attendance Mock Logs ──────────────────────────────────
@@ -194,16 +258,30 @@ const DemoStore = (function () {
         studentName: s.name,
         class: s.class,
         date: today,
-        present: s.id !== 105 && s.id !== 109, // 2 absentees for realistic data
+        present: s.id !== 105 && s.id !== 109,
         status: (s.id === 105 || s.id === 109) ? 'absent' : 'present'
     }));
 
-    // ── AI Generator Mock Helpers ─────────────────────────────
+    // ── AI Timetable Generator Mock ───────────────────────────
+    const generateTimetableGrid = (className = 'Class 10-A') => {
+        return [
+            { time: '08:30 AM - 09:15 AM', mon: 'Mathematics (Sarah J.)', tue: 'Physics (Michael S.)', wed: 'Chemistry (Anita S.)', thu: 'Mathematics (Sarah J.)', fri: 'Computer Sci (Elena R.)', isBreak: false },
+            { time: '09:15 AM - 10:00 AM', mon: 'Physics (Michael S.)', tue: 'Chemistry (Anita S.)', wed: 'Mathematics (Sarah J.)', thu: 'English Lit (David R.)', fri: 'Biology (Carlos M.)', isBreak: false },
+            { time: '10:00 AM - 10:15 AM', mon: 'SHORT BREAK', tue: 'SHORT BREAK', wed: 'SHORT BREAK', thu: 'SHORT BREAK', fri: 'SHORT BREAK', isBreak: true },
+            { time: '10:15 AM - 11:00 AM', mon: 'Chemistry (Anita S.)', tue: 'Mathematics (Sarah J.)', wed: 'Physics (Michael S.)', thu: 'Computer Sci (Elena R.)', fri: 'English Lit (David R.)', isBreak: false },
+            { time: '11:00 AM - 11:45 AM', mon: 'English Lit (David R.)', tue: 'Biology (Carlos M.)', wed: 'Computer Sci (Elena R.)', thu: 'Physics (Michael S.)', fri: 'Mathematics (Sarah J.)', isBreak: false },
+            { time: '11:45 AM - 12:30 PM', mon: 'LUNCH BREAK', tue: 'LUNCH BREAK', wed: 'LUNCH BREAK', thu: 'LUNCH BREAK', fri: 'LUNCH BREAK', isBreak: true },
+            { time: '12:30 PM - 01:15 PM', mon: 'Computer Sci (Elena R.)', tue: 'English Lit (David R.)', wed: 'Biology (Carlos M.)', thu: 'Chemistry (Anita S.)', fri: 'Physical Ed (Coach Mike)', isBreak: false },
+            { time: '01:15 PM - 02:00 PM', mon: 'Biology (Carlos M.)', tue: 'Computer Sci (Elena R.)', wed: 'English Lit (David R.)', thu: 'Library & Mentoring', fri: 'Robotics Lab', isBreak: false }
+        ];
+    };
+
+    // ── AI Helper ─────────────────────────────────────────────
     const getAiResponse = (action, payload = {}) => {
         if (action === 'chat') {
             const query = (payload.message || '').toLowerCase();
             if (query.includes('fee') || query.includes('revenue')) {
-                return "📊 **Fee Collection Insights**:\nTotal Term 1 collection is at **88.4%** (₹184,200 collected out of ₹208,000). There are currently 2 high-priority fee defaulters in Class 10-B and 11-A. Automated WhatsApp reminders have been queued.";
+                return "📊 **Fee Collection Insights**:\nTotal Term 1 collection is at **88.4%** (₹184,200 collected out of ₹208,000). There are currently 2 high-priority fee defaulters in Class 10-B and 11-A. Automated WhatsApp reminders have been dispatched.";
             }
             if (query.includes('attendance')) {
                 return "📈 **Attendance Summary**:\nToday's school-wide attendance is **94.2%** (984 present, 60 absent). Class 10-A achieved the highest attendance at 97.5%.";
@@ -215,7 +293,7 @@ const DemoStore = (function () {
         }
 
         if (action === 'announcement') {
-            return `📢 **Official Notice**: ${payload.notes || 'Please be advised that school operations and scheduled academic activities will proceed as planned. For any queries, reach out to the administrative desk.'}`;
+            return `📢 **Official Notice**: ${payload.notes || 'Please be advised that scheduled academic activities will proceed as planned. For any queries, reach out to the administrative desk.'}`;
         }
 
         if (action === 'insights') {
@@ -227,6 +305,13 @@ const DemoStore = (function () {
                     'Fee recovery rate is 12% faster than last academic year',
                     'Top academic performers in Science & Math'
                 ]
+            };
+        }
+
+        if (action === 'timetable') {
+            return {
+                success: true,
+                grid: generateTimetableGrid(payload.className || 'Class 10-A')
             };
         }
 
@@ -244,8 +329,15 @@ const DemoStore = (function () {
         announcements,
         classes,
         subjects,
-        marks,
+        exams,
+        academicYears,
+        events,
+        messageTemplates,
+        messageHistory,
+        messagePreferences,
+        holidays,
         attendanceRecords,
+        generateTimetableGrid,
         getAiResponse
     };
 })();
