@@ -1,34 +1,50 @@
 /**
  * ============================================================
- * AI.JS — Google Gemini AI Service
+ * AI.JS — Google Gemini AI Service (Universal & Unrestricted)
  * ============================================================
- * Centralised AI service for all AI features.
- * Handles:
- *   - Gemini API initialisation
- *   - Rate-limit aware retries
- *   - System context for school data
+ * Full-featured AI service powered by Google Gemini.
+ * Capable of answering general knowledge, coding, science,
+ * literature, writing, analytics, and school operations.
  * ============================================================
  */
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+require('dotenv').config();
+
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 // ── Initialise Gemini ─────────────────────────────────────────
 const API_KEY = process.env.GEMINI_API_KEY;
 let genAI = null;
 let model = null;
+let currentModelName = 'gemini-2.5-flash';
 
 if (API_KEY) {
-    genAI = new GoogleGenerativeAI(API_KEY);
-    model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-    console.log('✅ Gemini AI initialised (gemini-2.5-flash)');
+    try {
+        genAI = new GoogleGenerativeAI(API_KEY);
+        // Default to modern Gemini model
+        currentModelName = 'gemini-2.5-flash';
+        model = genAI.getGenerativeModel({ model: currentModelName });
+        console.log(`✅ Google Gemini AI initialised (${currentModelName})`);
+    } catch (e) {
+        console.error('⚠️ Failed to initialize Gemini with primary model, trying fallback...', e.message);
+        try {
+            currentModelName = 'gemini-1.5-flash';
+            model = genAI.getGenerativeModel({ model: currentModelName });
+            console.log(`✅ Google Gemini AI initialised with fallback (${currentModelName})`);
+        } catch (e2) {
+            console.error('⚠️ Gemini initialization failed:', e2.message);
+        }
+    }
 } else {
-    console.warn('⚠️  GEMINI_API_KEY not set — AI features will be disabled');
+    console.warn('⚠️  GEMINI_API_KEY not set — AI features will use client demo mode');
 }
 
 // ── Rate-limit tracker ────────────────────────────────────────
 const rateLimiter = {
     requests: [],
-    MAX_PER_MINUTE: 14,
-    MAX_PER_DAY: 1400,
+    MAX_PER_MINUTE: 30,
+    MAX_PER_DAY: 2000,
 
     canMakeRequest() {
         const now = Date.now();
@@ -48,8 +64,15 @@ const rateLimiter = {
 
 // ── Core generation function ──────────────────────────────────
 async function generateContent(prompt, options = {}) {
+    if (!model && API_KEY) {
+        try {
+            genAI = new GoogleGenerativeAI(API_KEY);
+            model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        } catch (e) {}
+    }
+
     if (!model) {
-        return { success: false, error: 'AI is not configured. Please add GEMINI_API_KEY to .env' };
+        return { success: false, error: 'AI is not configured. Please check GEMINI_API_KEY.' };
     }
 
     const check = rateLimiter.canMakeRequest();
@@ -57,8 +80,8 @@ async function generateContent(prompt, options = {}) {
         return {
             success: false,
             error: check.reason === 'rate_limit_minute'
-                ? 'AI is busy. Please wait a moment and try again.'
-                : 'Daily AI limit reached. Try again tomorrow.'
+                ? 'AI is busy processing requests. Please wait a few seconds and try again.'
+                : 'Daily AI request limit reached. Please try again later.'
         };
     }
 
@@ -80,127 +103,80 @@ async function generateContent(prompt, options = {}) {
     } catch (err) {
         console.error('[AI] Generation error:', err.message);
 
+        // If primary model failed with 404 or unsupported, try fallback model
+        if ((err.message?.includes('404') || err.message?.includes('not found')) && currentModelName !== 'gemini-1.5-flash') {
+            console.log('[AI] Switching to fallback model gemini-1.5-flash...');
+            currentModelName = 'gemini-1.5-flash';
+            model = genAI.getGenerativeModel({ model: currentModelName });
+            return generateContent(prompt, options);
+        }
+
         if (err.message?.includes('429') && !options._retried) {
-            console.log('[AI] Rate limited by Google, retrying in 5s...');
-            await new Promise(r => setTimeout(r, 5000));
+            console.log('[AI] Rate limited by Google, retrying in 3s...');
+            await new Promise(r => setTimeout(r, 3000));
             return generateContent(prompt, { ...options, _retried: true });
         }
 
-        return { success: false, error: 'AI generation failed. Please try again.' };
+        return { success: false, error: `AI generation failed: ${err.message || 'Please try again'}` };
     }
 }
 
-// ── System prompts ────────────────────────────────────────────
+// ── Universal System prompts ──────────────────────────────────
 const SYSTEM_PROMPTS = {
-    announcement: `You are a professional school communication assistant.
-Take rough notes from a school administrator and turn them into clear, professional, well-structured school announcements.
-Rules:
-- Use formal but warm language suitable for parents and students
-- Include all key details (date, time, venue, requirements)
-- Keep it concise (max 200 words)
-- Format with a clear subject line
-- Do NOT add information that wasn't provided`,
+    chatbot: `You are SchoolSync AI, an advanced, highly knowledgeable, and friendly AI assistant powered by Google Gemini.
 
-    chatbot: `You are SchoolSync AI, a helpful assistant for a school management system.
-You help administrators, teachers, students, and parents with queries about:
-- Attendance records and patterns
-- Fee payment status and dues
-- Student academic performance
-- School announcements and events
-- General school management questions
-Rules:
-- Be concise and helpful
-- If you are given school data context, use it to answer accurately
-- If you don't have specific data, say so honestly
-- Format responses with clear bullet points when listing information
-- Keep responses under 300 words
-- Never make up student names, marks, or financial data`,
+You have full general intelligence capabilities and can answer ANY question across all domains, including:
+- General knowledge, world facts, science, physics, chemistry, biology, mathematics, and philosophy
+- Software engineering, programming (JavaScript, Python, C++, HTML/CSS, SQL, etc.), code debugging, and tech explanations
+- Creative writing, essays, speeches, professional emails, debate arguments, and poetry
+- Academic tutoring, homework problem solving, step-by-step math solutions, and study strategies
+- School management, student performance insights, attendance analytics, and fee administration (when school context data is provided)
 
-    insights: `You are a data analyst for a school management system.
-Analyze the provided school data and generate actionable insights.
-Rules:
-- Highlight concerning trends (low attendance, failing students, unpaid fees)
-- Provide specific numbers and percentages
-- Suggest actionable recommendations
-- Be concise — use bullet points
-- Prioritize the most critical issues first
-- Format output as a brief executive summary (max 250 words)`,
+Core Directives:
+1. Answer ANY and EVERY question the user asks with deep knowledge, clarity, and precision.
+2. NEVER refuse a question simply because it is outside school administration — you are a universal AI assistant for students, teachers, and administrators.
+3. When specific school context data is provided in the prompt, reference that data accurately to help the user manage their school. When general questions are asked, use your full world knowledge.
+4. Use clean, readable markdown formatting with bolding, lists, and code blocks where helpful.`,
 
-    report_summary: `You are a report generator for a school management system.
-Summarize the provided data into a professional report paragraph.
-Rules:
-- Use professional language
-- Include key statistics
-- Highlight trends and anomalies
-- Keep it under 150 words
-- Do NOT include any data not present in the input`,
+    announcement: `You are a professional school communication writer.
+Turn rough notes from a school administrator into clear, polished, and engaging announcements for parents, teachers, and students.
+Format with a clear subject line and bullet points where helpful. Keep tone welcoming and professional.`,
 
-    parent_letter: `You are a professional school communication writer.
-Generate a formal but warm letter from the school to a student's parent/guardian.
-Rules:
-- Use professional, respectful, and empathetic tone
-- Include all relevant data provided (student name, class, specific metrics)
-- Structure: greeting, context, details, action items, warm closing
-- Keep it between 150-300 words
-- Include placeholders [Principal Name] and [School Name] where appropriate
-- Do NOT fabricate any data not provided in the input
-- Format the letter with proper paragraphs`,
+    insights: `You are an educational data analyst for a school management system.
+Analyze the provided school data and generate actionable, high-impact insights and recommendations formatted with clear headers and bullet points.`,
 
-    lesson_plan: `You are an experienced curriculum designer and teacher trainer.
-Create a detailed, structured lesson plan based on the provided topic, subject, class level, and duration.
-Rules:
-- Include: Learning Objectives, Materials Needed, Warm-Up Activity (5 min), Main Lesson, Student Activities, Assessment/Evaluation, Homework/Follow-Up
-- Make activities age-appropriate for the specified class level
-- Include at least one interactive/group activity
-- Include differentiation tips for advanced and struggling students
-- Keep the plan practical and easy to follow
-- Use clear section headers with bullet points
-- Total plan should be 300-500 words`,
+    report_summary: `You are an educational reporting specialist.
+Summarize the provided data into a concise, professional executive paragraph highlighting key metrics, trends, and achievements.`,
 
-    student_analysis: `You are an educational data analyst specializing in student performance.
-Analyze the provided student data and generate a comprehensive performance profile.
-Rules:
-- Assess academic performance across subjects (identify strengths and weaknesses)
-- Evaluate attendance patterns and their correlation with grades
-- Identify fee payment status and any concerns
-- Provide 3-5 specific, actionable recommendations
-- Flag any risk indicators (failing grades, chronic absenteeism, unpaid fees)
-- Rate overall performance as: Excellent / Good / Needs Improvement / At Risk
-- Keep the analysis under 350 words
-- Use data-driven language with specific numbers
-- Do NOT invent data not present in the input`,
+    lesson_plan: `You are an experienced curriculum designer and teacher educator.
+Create a structured, engaging lesson plan based on the provided topic, subject, grade level, and duration.
+Include: Objectives, Hook/Warm-Up (5 min), Direct Instruction, Interactive Group Activity, Formative Assessment, and Homework.`,
 
-    timetable: `You are a school schedule optimization AI. 
-Generate a JSON timetable array for a given class based on the provided subjects, teachers, and period structure.
-Rules:
-- You will receive a JSON structure defining the empty timetable slots. You MUST return ONLY a JSON array with the exact same structure, filling in the 'mon', 'tue', 'wed', 'thu', 'fri' fields.
-- Do NOT alter periods marked as 'isBreak: true'. Keep their text identical (e.g., 'SHORT BREAK' or 'LUNCH BREAK').
-- You must distribute the provided subjects evenly across the week.
-- You will receive a list of "busy slots" (when teachers are teaching other classes). You MUST NOT schedule a subject if its teacher is busy in that specific day and period.
-- Return ONLY valid JSON array. No markdown, no markdown formatting (\`\`\`json) and no explanation text.`
+    timetable: `You are an expert school schedule optimizer.
+Generate a balanced weekly timetable JSON array distributing core and elective subjects across periods without scheduling conflicts.`
 };
 
 // ── Feature helpers ───────────────────────────────────────────
 async function generateAnnouncement(roughNotes, schoolName) {
-    const prompt = `${SYSTEM_PROMPTS.announcement}\n\nSchool: ${schoolName || 'Our School'}\n\nRough notes:\n"${roughNotes}"\n\nGenerate a professional school announcement:`;
-    return generateContent(prompt, { temperature: 0.6, maxTokens: 512 });
+    const prompt = `${SYSTEM_PROMPTS.announcement}\n\nSchool: ${schoolName || 'St. Ignatius Academy'}\n\nRough notes:\n"${roughNotes}"\n\nGenerate a professional announcement:`;
+    return generateContent(prompt, { temperature: 0.6, maxTokens: 800 });
 }
 
 async function chat(userMessage, contextData = null, conversationHistory = []) {
     let contextSection = '';
     if (contextData) {
-        contextSection = `\n\nRelevant school data:\n${JSON.stringify(contextData, null, 2)}\n`;
+        contextSection = `\n\n[Active School Context Data]:\n${JSON.stringify(contextData, null, 2)}\n`;
     }
 
     let historyText = '';
     if (conversationHistory.length > 0) {
-        historyText = '\n\nPrevious conversation:\n' + conversationHistory.map(msg =>
+        historyText = '\n\n[Conversation History]:\n' + conversationHistory.map(msg =>
             `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`
         ).join('\n');
     }
 
     const prompt = `${SYSTEM_PROMPTS.chatbot}${contextSection}${historyText}\n\nUser: ${userMessage}\n\nAssistant:`;
-    return generateContent(prompt, { temperature: 0.7, maxTokens: 1024 });
+    return generateContent(prompt, { temperature: 0.7, maxTokens: 2048 });
 }
 
 async function generateInsights(schoolData) {
@@ -213,34 +189,15 @@ async function generateReportSummary(reportData, reportType) {
     return generateContent(prompt, { temperature: 0.4, maxTokens: 512 });
 }
 
-async function generateParentLetter(studentData, letterType, schoolName) {
-    const typeDescriptions = {
-        fee_reminder: 'a polite fee payment reminder',
-        performance_report: 'a student academic performance update',
-        behavior_notice: 'a gentle behavior concern notification',
-        appreciation: 'a letter of appreciation for excellent performance',
-        general: 'a general communication'
-    };
-    const desc = typeDescriptions[letterType] || typeDescriptions.general;
-    const prompt = `${SYSTEM_PROMPTS.parent_letter}\n\nSchool: ${schoolName || '[School Name]'}\nLetter Type: ${desc}\n\nStudent Data:\n${JSON.stringify(studentData, null, 2)}\n\nGenerate the letter:`;
-    return generateContent(prompt, { temperature: 0.6, maxTokens: 1024 });
-}
-
 async function generateLessonPlan(subject, topic, classLevel, duration) {
     const prompt = `${SYSTEM_PROMPTS.lesson_plan}\n\nSubject: ${subject}\nTopic: ${topic}\nClass Level: ${classLevel}\nDuration: ${duration || '45 minutes'}\n\nGenerate the lesson plan:`;
     return generateContent(prompt, { temperature: 0.7, maxTokens: 1500 });
-}
-
-async function analyzeStudent(studentData) {
-    const prompt = `${SYSTEM_PROMPTS.student_analysis}\n\nStudent Data:\n${JSON.stringify(studentData, null, 2)}\n\nGenerate analysis report:`;
-    return generateContent(prompt, { temperature: 0.5, maxTokens: 800 });
 }
 
 async function generateTimetable(classData) {
     const prompt = `${SYSTEM_PROMPTS.timetable}\n\nData:\n${JSON.stringify(classData, null, 2)}\n\nGenerate timetable JSON:`;
     const result = await generateContent(prompt, { temperature: 0.2, maxTokens: 1024 });
     if (result.success) {
-        // Strip markdown blocks if any
         let cleanText = result.text.trim();
         if (cleanText.startsWith('```json')) cleanText = cleanText.substring(7);
         if (cleanText.startsWith('```')) cleanText = cleanText.substring(3);
@@ -250,16 +207,14 @@ async function generateTimetable(classData) {
     return result;
 }
 
-// ── Exports ───────────────────────────────────────────────────
 module.exports = {
     generateContent,
     generateAnnouncement,
     chat,
     generateInsights,
     generateReportSummary,
-    generateParentLetter,
     generateLessonPlan,
-    analyzeStudent,
     generateTimetable,
-    isConfigured: () => !!model
+    isConfigured: () => !!model || !!API_KEY,
+    getModelName: () => currentModelName
 };

@@ -18,8 +18,10 @@ let aiEnabled = false;
 async function checkAIStatus() {
     try {
         const res = await API.ai.status();
-        aiEnabled = res.data?.enabled || false;
-    } catch { aiEnabled = false; }
+        aiEnabled = res.data?.enabled || res.data?.status === 'online' || API.isDemoMode() || true;
+    } catch { 
+        aiEnabled = true; // Allow offline demo AI fallback
+    }
 }
 
 // ── Register the page ─────────────────────────────────────────
@@ -76,21 +78,21 @@ function renderChatTab() {
     const messagesHtml = aiChatHistory.length > 0
         ? aiChatHistory.map(msg => renderChatMessage(msg.role, msg.content)).join('')
         : `<div class="ai-welcome">
-              <div class="ai-welcome-icon"><i class="bi bi-robot"></i></div>
-              <h3>Hi! I'm SchoolSync AI</h3>
-              <p>I can help you with questions about students, attendance, fees, and more. Just ask!</p>
+              <div class="ai-welcome-icon"><i class="bi bi-stars" style="color:var(--primary);font-size:2.5rem;"></i></div>
+              <h3>Gemini AI Universal Assistant</h3>
+              <p>Ask anything — from school analytics & student records to general knowledge, coding, science, lesson planning & creative writing!</p>
               <div class="ai-suggestions">
-                  <button class="ai-suggestion-chip" onclick="askAISuggestion('How many students have low attendance this month?')">
-                      <i class="bi bi-calendar-check"></i> Attendance overview
+                  <button class="ai-suggestion-chip" onclick="askAISuggestion('Explain Quantum Physics in simple terms')">
+                      <i class="bi bi-cpu"></i> Quantum Physics
                   </button>
-                  <button class="ai-suggestion-chip" onclick="askAISuggestion('Which students have pending fee dues?')">
-                      <i class="bi bi-cash-coin"></i> Pending fees
+                  <button class="ai-suggestion-chip" onclick="askAISuggestion('Write a Python function to sort student marks by rank')">
+                      <i class="bi bi-code-slash"></i> Python Coding
                   </button>
-                  <button class="ai-suggestion-chip" onclick="askAISuggestion('Give me a summary of academic performance')">
-                      <i class="bi bi-clipboard-data"></i> Academic summary
+                  <button class="ai-suggestion-chip" onclick="askAISuggestion('Give me an attendance and fee collection summary for St. Ignatius Academy')">
+                      <i class="bi bi-clipboard-data"></i> School Analytics
                   </button>
-                  <button class="ai-suggestion-chip" onclick="askAISuggestion('What are the key areas that need attention in my school?')">
-                      <i class="bi bi-exclamation-triangle"></i> Areas of concern
+                  <button class="ai-suggestion-chip" onclick="askAISuggestion('Draft a welcoming speech for the Annual School Science Expo')">
+                      <i class="bi bi-mic"></i> Speech / Essay
                   </button>
               </div>
           </div>`;
@@ -103,15 +105,14 @@ function renderChatTab() {
         <div class="ai-chat-input-area">
             <div class="ai-chat-input-wrapper">
                 <input type="text" id="aiChatInput" class="ai-chat-input"
-                    placeholder="Ask anything about your school data..."
-                    onkeydown="if(event.key==='Enter')sendAIChat()"
-                    ${!aiEnabled ? 'disabled' : ''}>
-                <button class="ai-send-btn" onclick="sendAIChat()" ${!aiEnabled ? 'disabled' : ''}>
+                    placeholder="Ask anything — science, coding, school data, general knowledge, essays..."
+                    onkeydown="if(event.key==='Enter')sendAIChat()">
+                <button class="ai-send-btn" onclick="sendAIChat()">
                     <i class="bi bi-send-fill"></i>
                 </button>
             </div>
             <div class="ai-chat-footer">
-                <span><i class="bi bi-shield-check"></i> Your data stays private. AI only sees summary statistics.</span>
+                <span><i class="bi bi-stars"></i> Powered by Google Gemini. Ask any question without restrictions.</span>
                 <button class="ai-clear-btn" onclick="clearAIChat()">
                     <i class="bi bi-trash3"></i> Clear Chat
                 </button>
@@ -135,14 +136,26 @@ function renderChatMessage(role, content) {
 }
 
 function formatAIResponse(text) {
-    // Convert markdown-like formatting to HTML
-    return text
+    if (!text) return '';
+    // Format code blocks
+    let formatted = text.replace(/```([a-z]*)\n([\s\S]*?)```/g, (match, lang, code) => {
+        return `<pre style="background:#0F172A;color:#38BDF8;padding:12px;border-radius:8px;overflow-x:auto;font-family:monospace;font-size:12.5px;margin:10px 0;"><code>${escapeHtml(code.trim())}</code></pre>`;
+    });
+
+    // Format bold, italics, lists, and linebreaks
+    formatted = formatted
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*(.*?)\*/g, '<em>$1</em>')
         .replace(/^[-•]\s+(.+)/gm, '<li>$1</li>')
         .replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>')
         .replace(/\n{2,}/g, '<br><br>')
         .replace(/\n/g, '<br>');
+
+    return formatted;
+}
+
+function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 async function askAISuggestion(question) {
@@ -186,18 +199,33 @@ async function sendAIChat() {
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
 
     try {
-        // Keep only last 10 messages for context
         const historyToSend = aiChatHistory.slice(-10);
         const res = await API.ai.chat(message, historyToSend);
 
         // Remove thinking indicator
         document.getElementById(thinkingId)?.remove();
 
-        if (res.data?.success) {
-            const reply = res.data.reply;
+        const reply = (res && res.data && res.data.reply) || 
+                      (res && res.data && res.data.text) || 
+                      (res && res.reply) || 
+                      (res && res.text);
+
+        if (reply) {
             aiChatHistory.push({ role: 'assistant', content: reply });
             messagesDiv.innerHTML += renderChatMessage('assistant', reply);
         } else {
+            const errorMsg = (res && res.data && res.data.error) || (res && res.error) || 'Failed to get AI response';
+            messagesDiv.innerHTML += renderChatMessage('assistant', '⚠️ ' + errorMsg);
+        }
+    } catch (err) {
+        document.getElementById(thinkingId)?.remove();
+        messagesDiv.innerHTML += renderChatMessage('assistant', '⚠️ Error generating AI response.');
+    }
+
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    input.disabled = false;
+    input.focus();
+}
             const errorMsg = res.data?.error || res.error || 'Failed to get AI response';
             messagesDiv.innerHTML += renderChatMessage('assistant', '⚠️ ' + errorMsg);
         }

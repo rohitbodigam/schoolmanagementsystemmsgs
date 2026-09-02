@@ -31,10 +31,12 @@ router.use(aiLimiter);
 //  GET /api/ai/status — Check if AI is available
 // ══════════════════════════════════════════════════════════════
 router.get('/status', (req, res) => {
+    const isReady = AI.isConfigured();
     res.json({
-        enabled: AI.isConfigured(),
-        model: 'gemini-2.5-flash',
-        provider: 'Google AI'
+        enabled: isReady,
+        status: isReady ? 'online' : 'offline',
+        model: AI.getModelName ? AI.getModelName() : 'gemini-2.5-flash',
+        provider: 'Google Gemini AI'
     });
 });
 

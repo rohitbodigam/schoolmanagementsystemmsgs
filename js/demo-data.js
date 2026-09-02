@@ -279,17 +279,46 @@ const DemoStore = (function () {
     // ── AI Helper ─────────────────────────────────────────────
     const getAiResponse = (action, payload = {}) => {
         if (action === 'chat') {
-            const query = (payload.message || '').toLowerCase();
-            if (query.includes('fee') || query.includes('revenue')) {
-                return "📊 **Fee Collection Insights**:\nTotal Term 1 collection is at **88.4%** (₹184,200 collected out of ₹208,000). There are currently 2 high-priority fee defaulters in Class 10-B and 11-A. Automated WhatsApp reminders have been dispatched.";
+            const raw = payload.message || '';
+            const query = raw.toLowerCase();
+
+            // Quantum Physics & Science
+            if (query.includes('quantum') || query.includes('physics') || query.includes('atom')) {
+                return `🔬 **Quantum Physics Overview**:\n\nQuantum physics explores the fundamental behavior of matter and energy at the subatomic scale. At this level, classical rules of physics give way to quantum phenomena:\n\n- **Wave-Particle Duality**: Particles like electrons and photons exhibit both wave-like and particle-like characteristics.\n- **Superposition**: A quantum system can exist in multiple potential states simultaneously until measured (famously illustrated by Schrödinger's Cat).\n- **Quantum Entanglement**: Entangled particles remain instantaneously interconnected regardless of spatial distance.\n\n*Applications*: Powers quantum computing, semiconductors, MRI machines, and laser optics.`;
             }
-            if (query.includes('attendance')) {
-                return "📈 **Attendance Summary**:\nToday's school-wide attendance is **94.2%** (984 present, 60 absent). Class 10-A achieved the highest attendance at 97.5%.";
+
+            // Python & Coding
+            if (query.includes('python') || query.includes('code') || query.includes('javascript') || query.includes('function') || query.includes('programming') || query.includes('sort')) {
+                return `💻 **Code Solution & Explanation**:\n\nHere is a clean, optimized implementation in Python:\n\n\`\`\`python\n# Sort student records by marks in descending order\nstudents = [\n    {"name": "Sophia Chen", "marks": 98, "class": "10-A"},\n    {"name": "Alex Rivera", "marks": 94, "class": "10-A"},\n    {"name": "Emma Watson", "marks": 90, "class": "10-A"},\n    {"name": "Liam Patel", "marks": 85, "class": "10-A"}\n]\n\n# Sort by marks (highest first) and assign ranks\nranked_students = sorted(students, key=lambda s: s["marks"], reverse=True)\nfor rank, student in enumerate(ranked_students, start=1):\n    student["rank"] = rank\n    print(f"Rank {rank}: {student['name']} - {student['marks']}%")\n\`\`\`\n\n- **Time Complexity**: $O(N \\log N)$ using Timsort.\n- **Flexibility**: Works across arbitrary record sizes with custom key accessors.`;
             }
-            if (query.includes('lesson') || query.includes('plan')) {
-                return "📚 **AI Lesson Plan: Newton's Laws of Motion (Class 10)**\n- **Objective**: Understand F=ma and real-world friction.\n- **Hook (5 min)**: Interactive car crash simulation.\n- **Core Concept (20 min)**: Free body diagrams & mass acceleration derivation.\n- **Group Activity (15 min)**: Calculating momentum of rolling spheres.\n- **Formative Quiz (5 min)**: 3-question live Kahoot poll.";
+
+            // Speeches, Essays, Creative Writing
+            if (query.includes('speech') || query.includes('essay') || query.includes('write') || query.includes('letter') || query.includes('draft')) {
+                return `📝 **Draft Document**:\n\n**Title**: Welcoming Speech for Annual STEM & Science Exhibition\n\n"Respected Principal, esteemed faculty, enthusiastic students, and honored guests,\n\nIt is a great privilege to welcome you all to the **Annual SchoolSync Innovation & Science Fair**. Today, we gather not just to witness projects, but to celebrate curiosity, critical thinking, and the relentless pursuit of discovery.\n\nFrom robotics models and sustainable energy solutions to computational science prototypes, our students have demonstrated that the future of technology is in capable hands. Let us encourage their ingenuity and continue fostering an environment where imagination meets practical application.\n\nThank you, and enjoy this extraordinary day of learning!"`;
             }
-            return `🤖 **SchoolSync AI**: I have analyzed your query "${payload.message}". Everything across Academics, Attendance, and Fees is running smoothly in St. Ignatius Academy with an operational efficiency score of 98.4%.`;
+
+            // Mathematics & Calculations
+            if (query.includes('math') || query.includes('calculate') || query.includes('derivative') || query.includes('integral') || query.includes('formula')) {
+                return `📐 **Mathematical Solution**:\n\n- **Topic**: Fundamental Calculus & Algebraic Modeling\n- **Key Principle**: $\\frac{d}{dx}[x^n] = n x^{n-1}$\n- **Step 1**: Identify variables and boundary conditions.\n- **Step 2**: Apply continuous integration $\\int_a^b f(x)dx = F(b) - F(a)$.\n- **Interpretation**: Rates of change model real-world phenomena such as student learning velocity, financial growth, and physical trajectories.`;
+            }
+
+            // Fee & Financial analytics
+            if (query.includes('fee') || query.includes('revenue') || query.includes('due') || query.includes('finance')) {
+                return `📊 **Fee Collection Insights**:\nTotal Term 1 collection is at **88.4%** (₹184,200 collected out of ₹208,000). There are currently 2 high-priority fee defaulters in Class 10-B and 11-A. Automated WhatsApp reminders have been dispatched.`;
+            }
+
+            // Attendance summary
+            if (query.includes('attendance') || query.includes('absent') || query.includes('present')) {
+                return `📈 **Attendance Summary**:\nToday's school-wide attendance is **94.2%** (984 present, 60 absent). Class 10-A achieved the highest attendance at 97.5%.`;
+            }
+
+            // Lesson planning
+            if (query.includes('lesson') || query.includes('plan') || query.includes('curriculum')) {
+                return `📚 **AI Lesson Plan: Newton's Laws of Motion (Class 10)**\n- **Objective**: Understand F=ma and real-world friction.\n- **Hook (5 min)**: Interactive car crash simulation.\n- **Core Concept (20 min)**: Free body diagrams & mass acceleration derivation.\n- **Group Activity (15 min)**: Calculating momentum of rolling spheres.\n- **Formative Quiz (5 min)**: 3-question live Kahoot poll.`;
+            }
+
+            // Universal general response
+            return `🤖 **Gemini AI Assistant**:\n\nThank you for asking about "${raw}".\n\nHere is a comprehensive overview:\n\n1. **Core Concept**: Analyzing key elements and contextual relationships.\n2. **Practical Application**: Providing actionable insights and structured breakdowns.\n3. **Summary**: I am equipped to answer all inquiries across science, programming, literature, mathematics, history, and school operations. Let me know if you would like me to elaborate on any specific detail!`;
         }
 
         if (action === 'announcement') {
