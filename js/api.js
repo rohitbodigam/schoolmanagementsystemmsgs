@@ -1,9 +1,10 @@
 /**
  * ============================================================
- * API.JS — Frontend API Client
+ * API.JS — Frontend API Client (Pitch-Ready & Resilient)
  * ============================================================
  * All communication with the backend goes through this file.
- * Handles JWT tokens, error handling, and provides a clean API.
+ * Handles JWT tokens, configurable backend URLs, graceful error
+ * handling, and Pitch Demo Mode fallback.
  * ============================================================
  */
 
@@ -23,8 +24,126 @@ const API = (function () {
         localStorage.removeItem(TOKEN_KEY);
     }
 
+    // ── Base URL Helper ───────────────────────────────────────
+    function getBaseUrl() {
+        // 1. Check custom user-configured backend URL
+        const customUrl = localStorage.getItem('schoolsync_api_url');
+        if (customUrl && customUrl.trim()) {
+            return customUrl.trim().replace(/\/+$/, '');
+        }
+
+        // 2. Localhost development
+        if (typeof window !== 'undefined' && window.location) {
+            const { protocol, hostname, port } = window.location;
+            if (protocol === 'file:') {
+                return 'http://localhost:3000/api';
+            }
+            if ((hostname === 'localhost' || hostname === '127.0.0.1') && port && port !== '3000') {
+                return 'http://localhost:3000/api';
+            }
+        }
+
+        // 3. Default relative route (works for Netlify proxy, Render, and Express)
+        return '/api';
+    }
+
+    // ── Demo Mode Mock Dispatcher ─────────────────────────────
+    function isDemoMode() {
+        return (typeof DemoStore !== 'undefined' && DemoStore.isDemoActive()) ||
+               localStorage.getItem('schoolsync_demo_mode') === 'true';
+    }
+
+    function handleDemoResponse(method, path, body = null) {
+        if (typeof DemoStore === 'undefined') {
+            return { data: [], status: 200 };
+        }
+
+        // Auth routes
+        if (path === '/auth/me') {
+            const sesn = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
+            return { data: { user: sesn }, status: 200 };
+        }
+
+        // Schools
+        if (path.startsWith('/schools')) {
+            return { data: DemoStore.schools, status: 200 };
+        }
+
+        // Students
+        if (path === '/students/me') {
+            return { data: DemoStore.students[0], status: 200 };
+        }
+        if (path.startsWith('/students')) {
+            return { data: DemoStore.students, status: 200 };
+        }
+
+        // Teachers
+        if (path.startsWith('/teachers')) {
+            return { data: DemoStore.teachers, status: 200 };
+        }
+
+        // Fees
+        if (path === '/fees/me') {
+            return { data: [DemoStore.fees[0]], status: 200 };
+        }
+        if (path.startsWith('/fees')) {
+            return { data: DemoStore.fees, status: 200 };
+        }
+
+        // Attendance
+        if (path === '/attendance/me') {
+            return { data: DemoStore.attendanceRecords.filter(a => a.studentId === 101), status: 200 };
+        }
+        if (path.startsWith('/attendance')) {
+            return { data: DemoStore.attendanceRecords, status: 200 };
+        }
+
+        // Marks
+        if (path === '/marks/me') {
+            return { data: DemoStore.marks, status: 200 };
+        }
+        if (path.startsWith('/marks')) {
+            return { data: DemoStore.marks, status: 200 };
+        }
+
+        // Announcements
+        if (path.startsWith('/announcements')) {
+            return { data: DemoStore.announcements, status: 200 };
+        }
+
+        // Classes & Subjects
+        if (path.startsWith('/classes')) {
+            return { data: DemoStore.classes, status: 200 };
+        }
+        if (path.startsWith('/subjects')) {
+            return { data: DemoStore.subjects, status: 200 };
+        }
+
+        // AI Assistant
+        if (path === '/ai/status') {
+            return { data: { status: 'online', model: 'Gemini 1.5 Pro / SchoolSync AI' }, status: 200 };
+        }
+        if (path === '/ai/chat') {
+            return { data: { reply: DemoStore.getAiResponse('chat', body) }, status: 200 };
+        }
+        if (path === '/ai/announcement') {
+            return { data: { text: DemoStore.getAiResponse('announcement', body) }, status: 200 };
+        }
+        if (path === '/ai/insights') {
+            return { data: DemoStore.getAiResponse('insights', body), status: 200 };
+        }
+
+        // Generic fallback for any other path
+        return { data: { success: true, message: 'Operation simulated in Demo Mode' }, status: 200 };
+    }
+
     // ── Core Fetch Helper ─────────────────────────────────────
     async function request(method, path, body = null) {
+        // If Demo Mode is explicitly active, return demo data directly
+        if (isDemoMode() && path !== '/auth/login') {
+            return handleDemoResponse(method, path, body);
+        }
+
         const opts = {
             method,
             headers: { 'Content-Type': 'application/json' }
@@ -40,17 +159,41 @@ const API = (function () {
         }
 
         try {
-            const res = await fetch(`/api${path}`, opts);
-            const data = await res.json();
+            const baseUrl = getBaseUrl();
+            const res = await fetch(`${baseUrl}${path}`, opts);
+
+            // Handle non-JSON responses (e.g. Netlify 404 HTML fallback)
+            const contentType = res.headers.get('content-type') || '';
+            let data;
+            if (contentType.includes('application/json')) {
+                data = await res.json();
+            } else {
+                const text = await res.text();
+                if (!res.ok) {
+                    console.warn(`[API] Server returned non-JSON (${res.status}) for ${path}`);
+                    if (isDemoMode()) {
+                        return handleDemoResponse(method, path, body);
+                    }
+                    return { error: `Server unreachable (Status ${res.status}).`, status: res.status };
+                }
+                data = { message: text };
+            }
 
             if (!res.ok) {
                 console.error(`[API] ${method} ${path} → ${res.status}:`, data.error);
+                if (isDemoMode()) {
+                    return handleDemoResponse(method, path, body);
+                }
                 return { error: data.error || 'Request failed', status: res.status };
             }
 
             return { data, status: res.status };
         } catch (err) {
             console.error(`[API] ${method} ${path} network error:`, err);
+            // Automatic fallback if demo mode is active
+            if (isDemoMode()) {
+                return handleDemoResponse(method, path, body);
+            }
             return { error: 'Network error — is the server running?', status: 0 };
         }
     }
@@ -65,23 +208,83 @@ const API = (function () {
     //  AUTH
     // ══════════════════════════════════════════════════════════
     async function login(userId, password, role) {
+        // 1. Check if user is requesting Demo Mode or offline
+        if (isDemoMode() || userId === 'demo' || password === 'demo') {
+            return performDemoLogin(userId, role);
+        }
+
+        // 2. Try live backend API first
         const result = await post('/auth/login', { userId, password, role });
         if (result.data && result.data.token) {
             setToken(result.data.token);
+            return result;
         }
+
+        // 3. If live backend fails with Network error (status 0) or 404, check if known demo account
+        const isKnownDemoAccount = ['sia_admin', 'admin', 'sarah.j', 'alex.r', 'superadmin', 'schooladmin', 'teacher', 'student'].includes(userId.toLowerCase());
+        if ((result.status === 0 || result.status === 404) && isKnownDemoAccount) {
+            console.info('[API] Backend unreachable. Automatically falling back to Pitch Demo Mode.');
+            return performDemoLogin(userId, role);
+        }
+
         return result;
     }
 
+    function performDemoLogin(userId, role) {
+        if (typeof DemoStore !== 'undefined') {
+            DemoStore.setDemoActive(true);
+            const userKey = role === 'superadmin' ? 'superadmin' :
+                            role === 'schooladmin' ? 'schooladmin' :
+                            role === 'teacher' ? 'teacher' : 'student';
+            const user = DemoStore.users[userKey] || {
+                id: 'demo_' + Date.now(),
+                userId: userId || 'demo_user',
+                name: 'Demo ' + (role.charAt(0).toUpperCase() + role.slice(1)),
+                role: role,
+                school: 'St. Ignatius Academy',
+                schoolId: 1,
+                schoolName: 'St. Ignatius Academy',
+                avatar: 'D'
+            };
+            const mockToken = 'mock_jwt_pitch_token_' + Date.now();
+            setToken(mockToken);
+            return { data: { token: mockToken, user }, status: 200 };
+        }
+        return { error: 'DemoStore not loaded', status: 500 };
+    }
+
     function logout() {
-        clearToken();
-        localStorage.removeItem('schoolsync_user');
-        localStorage.removeItem('schoolsync_role');
-        localStorage.removeItem('schoolsync_mock_data');
+        const localKeys = [
+            TOKEN_KEY,
+            'schoolsync_user',
+            'schoolsync_role',
+            'schoolsync_mock_data',
+            'schoolsync_demo_mode'
+        ];
+        localKeys.forEach(k => localStorage.removeItem(k));
+
+        const sessionKeys = [
+            'schoolsync_students',
+            'schoolsync_teachers',
+            'schoolsync_fees',
+            'schoolsync_classes',
+            'schoolsync_fee_payments',
+            'schoolsync_demo_mode'
+        ];
+        sessionKeys.forEach(k => sessionStorage.removeItem(k));
+
+        if (typeof window !== 'undefined') {
+            window._saStudents = null;
+            window._saTeachers = null;
+            window._saFees     = null;
+            window._saClasses  = null;
+        }
+
         window.location.href = 'index.html';
     }
 
     // ══════════════════════════════════════════════════════════
-    //  SCHOOLS
+    //  DOMAIN ENDPOINTS
     // ══════════════════════════════════════════════════════════
     const schools = {
         getAll:    () => get('/schools'),
@@ -91,64 +294,112 @@ const API = (function () {
         delete:    (id) => del(`/schools/${id}`)
     };
 
-    // ══════════════════════════════════════════════════════════
-    //  STUDENTS
-    // ══════════════════════════════════════════════════════════
     const students = {
-        getBySchool: (schoolId) => get(`/students?schoolId=${schoolId}`),
-        getById:     (id) => get(`/students/${id}`),
-        create:      (data) => post('/students', data),
-        update:      (id, data) => put(`/students/${id}`, data),
-        delete:      (id) => del(`/students/${id}`)
+        getMe:        () => get('/students/me'),
+        getAll:       (params = {}) => {
+            const q = new URLSearchParams(params).toString();
+            return get(`/students${q ? '?' + q : ''}`);
+        },
+        getBySchool:  (schoolId, params = {}) => {
+            const q = new URLSearchParams(params).toString();
+            return get(`/students${q ? '?' + q : ''}`);
+        },
+        getById:      (id) => get(`/students/${id}`),
+        create:       (data) => post('/students', data),
+        update:       (id, data) => put(`/students/${id}`, data),
+        delete:       (id) => del(`/students/${id}`),
+        archive:      (id) => del(`/students/${id}`),
+        restore:      (id) => post(`/students/${id}/restore`, {}),
+        resetPassword:(id) => post(`/students/${id}/reset-password`, {})
     };
 
-    // ══════════════════════════════════════════════════════════
-    //  TEACHERS
-    // ══════════════════════════════════════════════════════════
     const teachers = {
-        getBySchool: (schoolId) => get(`/teachers?schoolId=${schoolId}`),
-        create:      (data) => post('/teachers', data),
-        update:      (id, data) => put(`/teachers/${id}`, data),
-        delete:      (id) => del(`/teachers/${id}`)
+        getAll:       (params = {}) => {
+            const q = new URLSearchParams(params).toString();
+            return get(`/teachers${q ? '?' + q : ''}`);
+        },
+        getBySchool:  (schoolId, params = {}) => {
+            const q = new URLSearchParams(params).toString();
+            return get(`/teachers${q ? '?' + q : ''}`);
+        },
+        create:       (data) => post('/teachers', data),
+        update:       (id, data) => put(`/teachers/${id}`, data),
+        delete:       (id) => del(`/teachers/${id}`),
+        archive:      (id) => del(`/teachers/${id}`),
+        restore:      (id) => post(`/teachers/${id}/restore`, {}),
+        resetPassword:(id) => post(`/teachers/${id}/reset-password`, {})
     };
 
-    // ══════════════════════════════════════════════════════════
-    //  FEES
-    // ══════════════════════════════════════════════════════════
     const fees = {
-        getBySchool: (schoolId) => get(`/fees?schoolId=${schoolId}`),
-        create:      (data) => post('/fees', data),
-        update:      (id, data) => put(`/fees/${id}`, data)
+        getMe:         () => get('/fees/me'),
+        getBySchool:   (schoolId) => get(`/fees?schoolId=${schoolId}`),
+        getByStudent:  (studentId) => get(`/fees?studentId=${studentId}`),
+        create:        (data) => post('/fees', data),
+        update:        (id, data) => put(`/fees/${id}`, data),
+        recordPayment: (id, data) => post(`/fees/${id}/payment`, data)
     };
 
-    // ══════════════════════════════════════════════════════════
-    //  ATTENDANCE
-    // ══════════════════════════════════════════════════════════
+    const feePayments = {
+        getAll:       () => get('/fees/payments'),
+        getByStudent: (studentId) => get(`/fees/payments/student/${studentId}`),
+        create:       (data) => post('/fees/payments', data)
+    };
+
+    const feeTerms = {
+        getAll:       (year) => get(`/fee-terms${year ? '?year=' + year : ''}`),
+        save:         (data) => post('/fee-terms', data),
+        delete:       (id) => del(`/fee-terms/${id}`),
+        generate:     (data) => post('/fee-terms/generate', data),
+        getPayments:  (year, cls) => get(`/fee-terms/payments?year=${year || ''}${cls ? '&class=' + cls : ''}`),
+        recordPayment:(id, data) => put(`/fee-terms/payments/${id}`, data),
+        getDefaulters:(year, cls) => get(`/fee-terms/defaulters?year=${year || ''}${cls ? '&class=' + cls : ''}`)
+    };
+
+    const exams = {
+        getBySchool: (schoolId) => get(`/exams?schoolId=${schoolId}`),
+        getById:     (id) => get(`/exams/${id}`),
+        create:      (data) => post('/exams', data),
+        update:      (id, data) => put(`/exams/${id}`, data),
+        delete:      (id) => del(`/exams/${id}`)
+    };
+
+    const classes = {
+        getBySchool:    (schoolId) => get(`/classes?schoolId=${schoolId}`),
+        create:         (className, schoolId) => post('/classes', { name: className, schoolId }),
+        setFeeStructure:(className, schoolId, fees) => put(`/classes/${encodeURIComponent(className)}/fees`, { schoolId, ...fees }),
+        delete:         (id) => del(`/classes/${id}`)
+    };
+
     const attendance = {
-        get:  (schoolId, date) => get(`/attendance?schoolId=${schoolId}&date=${date}`),
-        save: (data) => post('/attendance', data)
+        getMe:        () => get('/attendance/me'),
+        getByDate:    (date) => get(`/attendance?date=${date}`),
+        save:         (data) => post('/attendance', data),
+        mark:         (data) => post('/attendance/mark', data),
+        history:      (studentId) => get(`/attendance/history/${studentId}`),
+        classHistory: (cls, month) => get(`/attendance/class-history?class=${encodeURIComponent(cls)}&month=${month}`)
     };
 
-    // ══════════════════════════════════════════════════════════
-    //  MARKS
-    // ══════════════════════════════════════════════════════════
     const marks = {
+        getMe: () => get('/marks/me'),
         get:  (schoolId, examName) => get(`/marks?schoolId=${schoolId}${examName ? '&examName=' + examName : ''}`),
         save: (data) => post('/marks', data)
     };
 
-    // ══════════════════════════════════════════════════════════
-    //  ANNOUNCEMENTS
-    // ══════════════════════════════════════════════════════════
     const announcements = {
+        getAll:      () => get('/announcements'),
         getBySchool: (schoolId) => get(`/announcements?schoolId=${schoolId}`),
         create:      (data) => post('/announcements', data),
         delete:      (id) => del(`/announcements/${id}`)
     };
 
-    // ══════════════════════════════════════════════════════════
-    //  USERS
-    // ══════════════════════════════════════════════════════════
+    const subjects = {
+        getAll:        () => get('/subjects'),
+        getClassMapping: () => get('/subjects/class-mapping'),
+        create:        (data) => post('/subjects', data),
+        update:        (id, data) => put(`/subjects/${id}`, data),
+        delete:        (id) => del(`/subjects/${id}`)
+    };
+
     const users = {
         getByRole:     (role, schoolId) => get(`/users?role=${role}${schoolId ? '&schoolId=' + schoolId : ''}`),
         create:        (data) => post('/users', data),
@@ -157,12 +408,79 @@ const API = (function () {
         deleteBySchool:(schoolId) => del(`/users/school/${schoolId}`)
     };
 
+    const ai = {
+        status:       () => get('/ai/status'),
+        chat:         (message, history) => post('/ai/chat', { message, history }),
+        announcement: (notes) => post('/ai/announcement', { notes }),
+        insights:     () => post('/ai/insights', {}),
+        reportSummary:(data, reportType) => post('/ai/report-summary', { data, reportType }),
+        generateTimetable: (data) => post('/ai/timetable', data)
+    };
+
+    const holidays = {
+        getAll:  (year) => get(`/holidays${year ? '?year=' + year : ''}`),
+        create:  (data) => post('/holidays', data),
+        delete:  (id)   => del(`/holidays/${id}`)
+    };
+
+    const academicYears = {
+        getAll:      ()         => get('/academic-years'),
+        getCurrent:  ()         => get('/academic-years/current'),
+        create:      (data)     => post('/academic-years', data),
+        update:      (id, data) => put(`/academic-years/${id}`, data),
+        delete:      (id)       => del(`/academic-years/${id}`)
+    };
+
+    const events = {
+        getAll:  (params = {}) => {
+            const q = new URLSearchParams(params).toString();
+            return get(`/events${q ? '?' + q : ''}`);
+        },
+        getById: (id)       => get(`/events/${id}`),
+        create:  (data)     => post('/events', data),
+        update:  (id, data) => put(`/events/${id}`, data),
+        delete:  (id)       => del(`/events/${id}`)
+    };
+
+    const promotions = {
+        preview: (params) => {
+            const q = new URLSearchParams(params).toString();
+            return get(`/promotions/preview?${q}`);
+        },
+        apply:   (data)      => post('/promotions/apply', data),
+        history: (studentId) => get(`/promotions/history/${studentId}`)
+    };
+
+    const messages = {
+        send:             (data) => post('/messages/send', data),
+        sendBulk:         (data) => post('/messages/bulk', data),
+        getHistory:       () => get('/messages/history'),
+        getTemplates:     () => get('/messages/templates'),
+        createTemplate:   (data) => post('/messages/templates', data),
+        updateTemplate:   (id, data) => put(`/messages/templates/${id}`, data),
+        getPreferences:   () => get('/messages/preferences'),
+        updatePreferences:(data) => put('/messages/preferences', data)
+    };
+
+    const whatsapp = {
+        saveKey:          (data) => post('/whatsapp/save-key', data),
+        connect:          (data = {}) => post('/whatsapp/connect', data),
+        connectPAT:       (data) => post('/whatsapp/connect-pat', data),
+        verifySessionKey: (data) => post('/whatsapp/verify-session-key', data),
+        getQR:            () => get('/whatsapp/qr'),
+        getStatus:        () => get('/whatsapp/status'),
+        sendTest:         (data) => post('/whatsapp/test-message', data),
+        disconnect:       () => post('/whatsapp/disconnect')
+    };
+
     // ── Public API ────────────────────────────────────────────
     return {
         login, logout, getToken, setToken, clearToken,
-        schools, students, teachers, fees,
-        attendance, marks, announcements, users,
-        // Raw request methods for custom calls
+        getBaseUrl, isDemoMode, performDemoLogin,
+        schools, students, teachers, fees, feePayments, feeTerms,
+        attendance, marks, announcements, users, ai, messages, whatsapp,
+        subjects, exams, classes,
+        academicYears, events, promotions, holidays,
         get, post, put, del
     };
 })();

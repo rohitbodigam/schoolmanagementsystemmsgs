@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src 'self' https://cmxpyivlzsrribucdial.supabase.co http://localhost:3000; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src 'self' https: http://localhost:3000 http://localhost:5000 http://127.0.0.1:*; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'self';">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard - School Management System</title>
     <meta name="description" content="Modern School Management System">
@@ -11,6 +11,7 @@
     <!-- Stylesheets -->
     <link rel="stylesheet" href="css/app.css">
     <link rel="stylesheet" href="css/pages.css">
+    <link rel="stylesheet" href="css/ai.css">
 
     <!-- Bootstrap Icons CDN -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -147,27 +148,18 @@
     <!-- Spin animation -->
     <style>
         @keyframes spin {
-            from {
-                transform: rotate(0deg);
-            }
-
-            to {
-                transform: rotate(360deg);
-            }
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(360deg); }
         }
-
         .modal.show {
             display: flex !important;
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
             align-items: center;
             justify-content: center;
             z-index: 2000;
         }
-
         .modal-dialog {
             max-width: 540px;
             width: 90%;
@@ -175,32 +167,44 @@
     </style>
 
     <!-- Scripts -->
-    <!-- Supabase SDK (loaded first) -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-    <script src="js/supabase-client.js?v=10"></script>
-    <script src="js/api.js?v=10"></script>
-    <script src="js/db.js?v=10"></script>
-    <script src="js/auth-store.js?v=10"></script>
-    <script src="js/data.js?v=10"></script>
-    <script src="js/components.js?v=10"></script>
+    <!--
+        SECURITY NOTE:
+        data.js now contains ONLY a safe empty Proxy shim for MockData — no real school data.
+        auth-store.js no longer contains hardcoded credentials.
+        All protected school data is fetched from /api/* endpoints
+        only after the JWT session is verified. No data or credentials
+        exist in the browser before authentication.
+    -->
+    <script src="js/demo-data.js?v=16"></script>
+    <script src="js/api.js?v=16"></script>
+    <script src="js/data.js?v=16"></script>
+    <script src="js/components.js?v=15"></script>
     <!-- Page registry must be defined before page modules -->
     <script>
         const pageRenderers = {};
         function registerPage(name, renderFn) { pageRenderers[name] = renderFn; }
     </script>
-    <script src="js/pages/super-admin.js?v=10"></script>
-    <script src="js/pages/school-admin.js?v=10"></script>
-    <script src="js/pages/teacher.js?v=10"></script>
-    <script src="js/pages/student.js?v=10"></script>
-    <script src="js/pages/fees.js?v=10"></script>
-    <script src="js/pages/attendance.js?v=10"></script>
-    <script src="js/pages/marks.js?v=10"></script>
-    <script src="js/pages/bonafide.js?v=10"></script>
-    <script src="js/pages/reports.js?v=10"></script>
-    <script src="js/pages/settings.js?v=10"></script>
-    <script src="js/pages/support.js?v=10"></script>
-    <script src="js/pages/classes.js?v=10"></script>
-    <script src="js/app.js?v=10"></script>
+    <script src="js/pages/super-admin.js?v=15"></script>
+    <script src="js/pages/school-admin.js?v=15"></script>
+    <script src="js/pages/teacher.js?v=15"></script>
+    <script src="js/pages/student.js?v=15"></script>
+    <script src="js/pages/fees.js?v=15"></script>
+    <script src="js/pages/attendance.js?v=15"></script>
+    <script src="js/pages/marks.js?v=15"></script>
+    <script src="js/pages/bonafide.js?v=15"></script>
+    <script src="js/pages/reports.js?v=15"></script>
+    <script src="js/pages/settings.js?v=15"></script>
+    <script src="js/pages/support.js?v=15"></script>
+    <script src="js/pages/classes.js?v=15"></script>
+    <script src="js/pages/timetable.js?v=15"></script>
+    <script src="js/pages/ai-assistant.js?v=15"></script>
+    <script src="js/pages/messaging.js?v=15"></script>
+    <script src="js/app.js?v=15"></script>
+
+    <!-- Floating AI Button -->
+    <button class="ai-fab" onclick="navigateTo('ai')" title="AI Assistant">
+        <i class="bi bi-robot"></i>
+    </button>
 </body>
 
 </html>

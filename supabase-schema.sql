@@ -138,6 +138,7 @@ CREATE TABLE IF NOT EXISTS fees (
     due          NUMERIC(10,2) GENERATED ALWAYS AS (total_fee - paid) STORED,
     status       TEXT DEFAULT 'unpaid' CHECK (status IN ('paid','partial','unpaid')),
     date         DATE,
+    due_date     DATE,
     receipt      TEXT,
     created_at   TIMESTAMPTZ DEFAULT now(),
     updated_at   TIMESTAMPTZ DEFAULT now()

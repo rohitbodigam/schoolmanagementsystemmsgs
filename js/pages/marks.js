@@ -6,16 +6,30 @@
  * ============================================
  */
 
-let selectedExamId = MockData.exams[0]?.id || null;
+// Session-level exam cache
+let _cachedExams = [];
+let selectedExamId = null;
 
-registerPage('marks', function () {
-    return renderMarksPage();
+registerPage('marks', async function () {
+    return await renderMarksPage();
 });
 
-function renderMarksPage() {
-    const exam = MockData.exams.find(e => e.id === Number(selectedExamId)) || MockData.exams[0];
+async function renderMarksPage() {
     const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
     const isStudent = user.role === 'student';
+
+    // Fetch exams from API
+    if (_cachedExams.length === 0) {
+        try {
+            const res = await API.exams.getBySchool(user.schoolId);
+            _cachedExams = (res && res.data) ? res.data : [];
+        } catch(e) {
+            console.error('[Marks] Exams load error:', e);
+            _cachedExams = [];
+        }
+    }
+
+    const exam = _cachedExams.find(e => e.id === selectedExamId) || _cachedExams[0] || null;
     
     if (!exam) {
         return `<div class="content-card" style="padding:40px;text-align:center">
@@ -35,7 +49,7 @@ function renderMarksPage() {
         <div style="display:flex;align-items:center;gap:12px">
             <h2 style="font-size:20px;font-weight:700">${exam.name} <span class="badge badge-outline" style="font-size:12px;font-weight:400">Class ${exam.class}</span></h2>
             <select class="filter-select" onchange="selectedExamId=this.value; navigateTo('marks')">
-                ${MockData.exams.map(e => `<option value="${e.id}" ${e.id === exam.id ? 'selected' : ''}>${e.name} (${e.class})</option>`).join('')}
+                ${_cachedExams.map(e => `<option value="${e.id}" ${e.id === exam.id ? 'selected' : ''}>${e.name} (${e.class})</option>`).join('')}
             </select>
         </div>
         ${!isStudent ? `
@@ -115,7 +129,7 @@ function showCreateExamModal() {
     `);
 }
 
-function saveNewExam() {
+async function saveNewExam() {
     const name = document.getElementById('examName').value.trim();
     const type = document.getElementById('examType').value;
     const cls = document.getElementById('examClass').value;
@@ -123,49 +137,53 @@ function saveNewExam() {
 
     if (!name || !date) return;
 
-    const newId = Math.max(...MockData.exams.map(e => e.id), 0) + 1;
+    const newId = Math.max(..._cachedExams.map(e => e.id), 0) + 1;
     const newExam = { id: newId, name, type, class: cls, date, status: 'scheduled', subjects: [], results: [] };
-    MockData.exams.push(newExam);
+    try {
+        const res = await API.exams.create({ ...newExam, schoolId: JSON.parse(localStorage.getItem('schoolsync_user') || '{}').schoolId });
+        if (res && res.data) { _cachedExams.push(res.data); selectedExamId = res.data.id; }
+        else { _cachedExams.push(newExam); selectedExamId = newId; }
+    } catch(e) { _cachedExams.push(newExam); selectedExamId = newId; }
     
     closeModal();
     showConfigureSubjectsModal(newId);
 }
 
 function showConfigureSubjectsModal(id) {
-    const exam = MockData.exams.find(e => e.id === id);
+    const exam = _cachedExams.find(e => String(e.id) === String(id));
     if (!exam) return;
 
-    const classSubjects = MockData.classSubjects[exam.class] || [];
+    const classSubjects = (exam && exam.subjects) ? exam.subjects : [];
     
     const body = `
         <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">Select subjects for <strong>${exam.name}</strong> and set total marks.</p>
         <div id="subjectConfigList">
             ${classSubjects.map(s => `
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px;background:var(--bg-hover);border-radius:8px">
-                <input type="checkbox" class="exam-subject-check" value="${s}" style="width:18px;height:18px" checked>
-                <span style="flex:1;font-size:14px;font-weight:600">${s}</span>
+                <input type="checkbox" class="exam-subject-check" value="${s.name || s}" style="width:18px;height:18px" checked>
+                <span style="flex:1;font-size:14px;font-weight:600">${s.name || s}</span>
                 <div style="display:flex;align-items:center;gap:8px">
                     <span style="font-size:12px;color:var(--text-muted)">Max Marks:</span>
-                    <input type="number" class="exam-subject-max" data-subject="${s}" value="100" style="width:60px;padding:4px;border:1px solid var(--border-color);border-radius:4px;text-align:center">
+                    <input type="number" class="exam-subject-max" data-subject="${s.name || s}" value="${s.maxMarks || 100}" style="width:60px;padding:4px;border:1px solid var(--border-color);border-radius:4px;text-align:center">
                 </div>
             </div>`).join('')}
         </div>
     `;
     Components.showModal('Configure Subjects', body, `
         <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="saveExamSubjects(${id})">Save Configuration</button>
+        <button class="btn btn-primary" onclick="saveExamSubjects('${id}')">Save Configuration</button>
     `);
 }
 
 function saveExamSubjects(id) {
-    const exam = MockData.exams.find(e => e.id === id);
+    const exam = _cachedExams.find(e => String(e.id) === String(id));
     if (!exam) return;
 
     const subjects = [];
     document.querySelectorAll('.exam-subject-check:checked').forEach(cb => {
         const name = cb.value;
         const maxInput = document.querySelector(`.exam-subject-max[data-subject="${name}"]`);
-        subjects.push({ name, maxMarks: Number(maxInput.value) || 100 });
+        subjects.push({ name, maxMarks: Number(maxInput ? maxInput.value : 100) || 100 });
     });
 
     exam.subjects = subjects;
@@ -174,45 +192,57 @@ function saveExamSubjects(id) {
     navigateTo('marks');
 }
 
-function showEnterMarksModal(id) {
-    const exam = MockData.exams.find(e => e.id === id);
+async function showEnterMarksModal(id) {
+    const exam = _cachedExams.find(e => String(e.id) === String(id));
     if (!exam || !exam.subjects.length) {
         alert("Please configure subjects first!");
         return;
     }
 
-    const students = getMyStudents().filter(s => s.class === exam.class);
+    // Always fetch from API — students table is the single source of truth.
+    // getMyStudents() relies on window._saStudents which may not be populated.
+    let allStudents = [];
+    try {
+        const res = await API.students.getAll({ status: 'active' });
+        const raw = Array.isArray(res) ? res : (res && res.data ? res.data : []);
+        allStudents = raw.filter(s => s.status !== 'archived');
+    } catch(e) {
+        console.error('[Marks] Failed to load students:', e);
+        allStudents = getMyStudents(); // graceful fallback
+    }
+
+    const students = allStudents.filter(s => s.class === exam.class);
     
     let html = `
         <div style="height:400px;overflow-y:auto;padding-right:8px" id="marksEntryForm">
             ${students.map(s => {
-                const result = exam.results.find(r => r.studentId === s.id);
+                const result = (exam.results || []).find(r => String(r.studentId) === String(s.id));
                 return `
                 <div class="student-mark-row" style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border-light)">
-                    <div style="font-weight:700;margin-bottom:8px;font-size:14px">${s.name} <small style="font-weight:400">#${s.roll}</small></div>
+                    <div style="font-weight:700;margin-bottom:8px;font-size:14px">${s.name} <small style="font-weight:400">#${s.roll || ''}</small></div>
                     <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(120px, 1fr));gap:12px">
                         ${exam.subjects.map(sub => `
                         <div>
                             <label style="display:block;font-size:11px;color:var(--text-muted);margin-bottom:2px">${sub.name} (/${sub.maxMarks})</label>
                             <input type="number" class="student-subj-mark" data-student="${s.id}" data-subject="${sub.name}" 
-                                value="${result ? (result.marks[sub.name] ?? '') : ''}" 
+                                value="${result && result.marks ? (result.marks[sub.name] ?? '') : ''}" 
                                 style="width:100%;padding:6px;border:1px solid var(--border-color);border-radius:6px;font-size:13px">
                         </div>
                         `).join('')}
                     </div>
                 </div>`;
-            }).join('') || '<p>No students found in this class.</p>'}
+            }).join('') || '<p>No students found in this class. Add students first.</p>'}
         </div>
     `;
 
     Components.showModal(`Enter Marks: ${exam.name}`, html, `
         <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="saveMarks(${id})">Calculate & Save</button>
+        <button class="btn btn-primary" onclick="saveMarks('${id}')">Calculate & Save</button>
     `, 'lg');
 }
 
 async function saveMarks(examId) {
-    const exam = MockData.exams.find(e => e.id === examId);
+    const exam = _cachedExams.find(e => String(e.id) === String(examId));
     if (!exam) return;
 
     const results = [];
@@ -222,10 +252,9 @@ async function saveMarks(examId) {
     const studentIds = [...new Set([...studentInputs].map(i => i.dataset.student))];
 
     const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
-    
 
     studentIds.forEach(sid => {
-        const student = getMyStudents().find(s => s.id === Number(sid));
+        const student = getMyStudents().find(s => String(s.id) === String(sid));
         const marks = {};
         let total = 0;
 
@@ -285,7 +314,8 @@ async function saveMarks(examId) {
     }
 
     // Persist to localStorage too
-    if (typeof persistMockData === 'function') persistMockData();
+    // Persist via API
+    try { await API.exams.update(examId, { results: exam.results }); } catch(e) { console.error('[Marks] Save error:', e); }
 
     closeModal();
     Components.showModal('Marks Saved!', `
@@ -305,7 +335,7 @@ async function saveMarks(examId) {
 
 
 function exportResults(examId) {
-    const exam = MockData.exams.find(e => e.id === examId);
+    const exam = _cachedExams.find(e => e.id === examId);
     if (!exam || !exam.results || !exam.results.length) {
         Components.showNotification('No results to export.', 'info');
         return;

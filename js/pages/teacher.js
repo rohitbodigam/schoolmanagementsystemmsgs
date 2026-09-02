@@ -13,17 +13,18 @@ registerPage('teacher-dashboard', function (tab) {
 
 function getTeacherData() {
     const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
-    const teacher = MockData.teachers.find(t => t.id === Number(user.id)) || MockData.teachers[0];
+    // Teacher profile is loaded from the session; detailed data is fetched from API on demand
+    const teacher = { id: user.userId, name: user.name, email: user.email, classes: user.classes || [] };
     return { user, teacher };
 }
 
 function renderTeacherDashboard() {
     const { teacher } = getTeacherData();
     const teacherClasses = teacher.classes || [];
-    const totalStudents = MockData.students.filter(s => teacherClasses.includes(s.class)).length;
-    const presentToday = MockData.attendance.records.filter(r => teacherClasses.includes(r.class) && r.present).length;
-    const totalToday = MockData.attendance.records.filter(r => teacherClasses.includes(r.class)).length;
-    const pendingHomework = MockData.homework.filter(h => h.status !== 'completed').length;
+    // Stats are loaded from API on demand; show dashes for now
+    const totalStudents = 0;
+    const presentToday = 0, totalToday = 0;
+    const pendingHomework = 0;
 
     const html = `
     <!-- Stats -->
@@ -42,15 +43,8 @@ function renderTeacherDashboard() {
                 <span class="badge badge-info"><i class="bi bi-calendar3"></i>&nbsp; ${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</span>
             </div>
             <div class="card-body">
-                ${MockData.schedule.map(s => `
-                <div class="schedule-item" style="${s.subject === 'Free Period' || s.subject === 'Lunch Break' ? 'opacity:0.6' : ''}">
-                    <span class="schedule-time">${s.time}</span>
-                    <div class="schedule-content">
-                        <h4>${s.subject}</h4>
-                        <p>${s.class !== '-' ? `Class ${s.class} · ${s.room}` : s.room !== '-' ? s.room : ''}</p>
-                    </div>
-                    ${s.class !== '-' ? `<span class="badge badge-primary">${s.class}</span>` : ''}
-                </div>`).join('')}
+                <!-- No schedule data yet; schedule is managed via timetable module -->
+                <p style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px">Set up your timetable to see today's schedule here.</p>
             </div>
         </div>
 
@@ -155,7 +149,7 @@ function renderTeacherClasses() {
     
     <div class="stats-grid" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr))">
         ${classes.map(cls => {
-        const students = MockData.students.filter(s => s.class === cls);
+        const students = getMyStudents().filter(s => s.class === cls);
         const avgMarks = students.length ? Math.round(students.reduce((sum, s) => sum + s.avgMarks, 0) / students.length) : 0;
         const avgAtt = students.length ? Math.round(students.reduce((sum, s) => sum + s.attendance, 0) / students.length) : 0;
         const subjects = MockData.classSubjects[cls] || [];

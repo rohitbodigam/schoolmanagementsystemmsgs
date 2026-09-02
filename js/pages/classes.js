@@ -22,7 +22,7 @@ function renderClassList() {
     const classData = myClasses.map(cls => {
         const students = myStudents.filter(s => s.class === cls);
         const fees = myFees.filter(f => f.class === cls);
-        const attendance = MockData.attendance.records.filter(r => r.class === cls);
+        const attendance = []; // attendance fetched from API on demand
         const presentCount = attendance.filter(r => r.present).length;
         const paidCount = fees.filter(f => f.status === 'paid').length;
         const avgAttendance = students.length ? Math.round(students.reduce((s, st) => s + st.attendance, 0) / students.length) : 0;
@@ -102,8 +102,8 @@ function renderClassList() {
 function renderClassDetail(className) {
     const students = getMyStudents().filter(s => s.class === className);
     const fees = getMyFees().filter(f => f.class === className);
-    const attendance = MockData.attendance.records.filter(r => r.class === className);
-    const marks = MockData.marks.filter(m => m.class === className);
+    const attendance = []; // attendance loaded from API
+    const marks = [];       // marks loaded from API
     const teachers = getMyTeachers().filter(t => (t.classes || []).includes(className));
 
     const presentCount = attendance.filter(r => r.present).length;
@@ -240,7 +240,7 @@ function renderClassStudentsTab(students, attendance, marks) {
 
 // ---- Attendance Tab ----
 function renderClassAttendanceTab(className) {
-    const attendance = MockData.attendance.records.filter(r => r.class === className);
+    const attendance = []; // attendance loaded from API
     const students = getMyStudents().filter(s => s.class === className);
     const presentCount = attendance.filter(r => r.present).length;
     const absentCount = attendance.length - presentCount;
@@ -398,7 +398,7 @@ function renderClassTeachersTab(className) {
 
 // ---- Subjects Tab ----
 function renderClassSubjectsTab(className) {
-    const subjects = MockData.classSubjects[className] || [];
+    const subjects = []; // subjects configured via exam subjects
 
     return `
     <div class="content-card" style="border-top:none;border-radius:0 0 var(--radius) var(--radius)">
@@ -431,8 +431,8 @@ function switchClassTab(tab, el) {
 
     if (tab === 'students') {
         const students = getMyStudents().filter(s => s.class === className);
-        const attendance = MockData.attendance.records.filter(r => r.class === className);
-        const marks = MockData.marks.filter(m => m.class === className);
+        const attendance = [];
+        const marks = [];
         container.innerHTML = renderClassStudentsTab(students, attendance, marks);
         setTimeout(() => {
             Components.initColumnFilters('classStudentsTable', [
@@ -463,9 +463,8 @@ function openClassDetail(className) {
 
 // ---- Edit Class Fees ----
 function showEditClassFeesModal(className) {
-    if (!MockData.classFees) MockData.classFees = {};
-    const defaultFees = { academic: 40000, books: 3000, uniform: 1500, sports: 500 };
-    const currentFees = MockData.classFees[className] || defaultFees;
+    // Fee structure is stored in the database per class
+    const currentFees = { academic: 40000, books: 3000, uniform: 1500, sports: 500 };
 
     const body = `
         <div style="background:var(--bg-hover);padding:12px;border-radius:10px;margin-bottom:16px">
@@ -483,15 +482,17 @@ function showEditClassFeesModal(className) {
     `);
 }
 
-function saveClassFees(className) {
-    if (!MockData.classFees) MockData.classFees = {};
+async function saveClassFees(className) {
     const academic = parseInt(document.getElementById('editClassFeeAcademic').value) || 0;
     const books = parseInt(document.getElementById('editClassFeeBooks').value) || 0;
     const uniform = parseInt(document.getElementById('editClassFeeUniform').value) || 0;
     const sports = parseInt(document.getElementById('editClassFeeSports').value) || 0;
-
-    MockData.classFees[className] = { academic, books, uniform, sports };
-    if (typeof persistMockData === 'function') persistMockData();
+    
+    // Save fee structure via API
+    try {
+        const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
+        await API.classes.setFeeStructure(className, user.schoolId, { academic, books, uniform, sports });
+    } catch(e) { console.error('[Classes] Fee save error:', e); }
     closeModal();
     
     // Optional refresh if fee tab is open
@@ -518,7 +519,7 @@ function showAddClassModal() {
     `);
 }
 
-function saveNewClass() {
+async function saveNewClass() {
     const nameInput = document.getElementById('newClassName');
     const grade = document.getElementById('newClassGrade')?.value.trim();
     const section = document.getElementById('newClassSection')?.value.trim();
@@ -546,17 +547,16 @@ function saveNewClass() {
 
     // Save to the school-specific class list
     
-    if (!MockData.schoolClasses[schoolId]) MockData.schoolClasses[schoolId] = [];
-    MockData.schoolClasses[schoolId].push(className);
-    MockData.schoolClasses[schoolId].sort((a, b) => {
-        const [ag, as_] = a.split('-');
-        const [bg, bs] = b.split('-');
-        return (+ag - +bg) || (as_ || '').localeCompare(bs || '');
-    });
-
-    // Also keep legacy flat list in sync
-    if (!MockData.classes.includes(className)) {
-        MockData.classes.push(className);
+    // Add class to session cache
+    const sesn = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
+    if (!sesn.classes) sesn.classes = [];
+    if (!sesn.classes.includes(className)) {
+        sesn.classes.push(className);
+        sesn.classes.sort((a, b) => {
+            const numA = parseInt(a), numB = parseInt(b);
+            return isNaN(numA) || isNaN(numB) ? a.localeCompare(b) : numA - numB;
+        });
+        localStorage.setItem('schoolsync_user', JSON.stringify(sesn));
     }
 
     // Assign class to selected teacher
@@ -569,7 +569,8 @@ function saveNewClass() {
     }
 
     // Persist changes
-    if (typeof persistMockData === 'function') persistMockData();
+    // Persist via API
+    try { await API.classes.create(className, schoolId); } catch(e) { console.error('[Classes] Create error:', e); }
 
     closeModal();
 

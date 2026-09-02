@@ -1,0 +1,28 @@
+{
+  "1": {
+    "school_id": "1",
+    "session_id": null,
+    "session_api_key": "a97d7aeee1eb2387250203a1dfd6088c85eb9fcfee05fa50ea159ff17e448198",
+    "status": "qr_required",
+    "phone_number": "919676051409",
+    "updated_at": "2026-08-26T19:25:57.468Z",
+    "personal_access_token": "a97d7aeee1eb2387250203a1dfd6088c85eb9fcfee05fa50ea159ff17e448198",
+    "connection_type": "existing_session"
+  },
+  "school_1001": {
+    "school_id": "school_1001",
+    "session_id": "was_sess_1787176478303_574",
+    "session_api_key": "was_key_was_sess_1787176478303_574",
+    "status": "qr_required",
+    "phone_number": null,
+    "updated_at": "2026-08-19T21:55:04.697Z"
+  },
+  "school_2002": {
+    "school_id": "school_2002",
+    "session_id": "was_sess_1787176480663_740",
+    "session_api_key": "was_key_was_sess_1787176480663_740",
+    "status": "qr_required",
+    "phone_number": null,
+    "updated_at": "2026-08-19T21:55:03.232Z"
+  }
+}

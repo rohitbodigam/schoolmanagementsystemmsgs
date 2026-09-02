@@ -13,16 +13,27 @@ registerPage('superadmin-dashboard', function (tab) {
     return renderSuperAdminDashboard();
 });
 
-function renderSuperAdminDashboard() {
-    const totalStudents = MockData.schools.reduce((sum, s) => sum + s.students, 0);
-    const totalTeachers = MockData.schools.reduce((sum, s) => sum + s.teachers, 0);
-    const totalRevenue = MockData.schools.reduce((sum, s) => sum + s.revenue, 0);
-    const activeSchools = MockData.schools.filter(s => s.status === 'active').length;
+let _cachedSchools = [];
+
+async function renderSuperAdminDashboard() {
+    // Fetch schools from API
+    try {
+        const res = await API.schools.getAll();
+        _cachedSchools = (res && res.data) ? res.data : [];
+    } catch(e) {
+        console.error('[SuperAdmin] Schools load error:', e);
+        _cachedSchools = [];
+    }
+    const schools = _cachedSchools;
+    const totalStudents = schools.reduce((sum, s) => sum + (Number(s.students) || 0), 0);
+    const totalTeachers = schools.reduce((sum, s) => sum + (Number(s.teachers) || 0), 0);
+    const totalRevenue  = schools.reduce((sum, s) => sum + (Number(s.revenue)  || 0), 0);
+    const activeSchools = schools.filter(s => s.status === 'active').length;
 
     const html = `
     <!-- Stats -->
     <div class="stats-grid">
-        ${Components.statCard({ title: 'Total Schools', value: MockData.schools.length, change: '+2 this month', changeDir: 'up', icon: 'building', iconBg: 'var(--primary-light)', iconColor: 'var(--primary)', accentColor: 'var(--primary)' })}
+        ${Components.statCard({ title: 'Total Schools', value: schools.length, change: '+2 this month', changeDir: 'up', icon: 'building', iconBg: 'var(--primary-light)', iconColor: 'var(--primary)', accentColor: 'var(--primary)' })}
         ${Components.statCard({ title: 'Total Students', value: formatNumber(totalStudents), change: '+12%', changeDir: 'up', icon: 'people-fill', iconBg: 'var(--success-light)', iconColor: 'var(--success)', accentColor: 'var(--success)' })}
         ${Components.statCard({ title: 'Total Teachers', value: formatNumber(totalTeachers), change: '+5%', changeDir: 'up', icon: 'person-workspace', iconBg: 'var(--info-light)', iconColor: 'var(--info)', accentColor: 'var(--info)' })}
         ${Components.statCard({ title: 'Total Revenue', value: formatCurrency(totalRevenue), change: '+18%', changeDir: 'up', icon: 'currency-rupee', iconBg: 'var(--warning-light)', iconColor: 'var(--warning)', accentColor: 'var(--warning)' })}
@@ -80,12 +91,13 @@ function renderSuperAdminDashboard() {
                         </tr>
                     </thead>
                     <tbody>
-                        ${MockData.schools.map(s => `
+                        ${_cachedSchools.length === 0 ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted)">No schools registered yet. Add schools to get started.</td></tr>` :
+                        _cachedSchools.map(s => `
                         <tr>
                             <td>${Components.userCell(s.name, s.code)}</td>
-                            <td>${s.city}</td>
-                            <td>${formatNumber(s.students)}</td>
-                            <td>${s.teachers}</td>
+                            <td>${s.city || '-'}</td>
+                            <td>${formatNumber(s.students || 0)}</td>
+                            <td>${s.teachers || 0}</td>
                             <td><span class="badge badge-primary">${s.plan}</span></td>
                             <td>${Components.statusBadge(s.status)}</td>
                             <td>
@@ -170,12 +182,12 @@ function renderSubscriptionPlans() {
                 <table class="data-table">
                     <thead><tr><th>School</th><th>Plan</th><th>Revenue</th><th>Since</th><th>Action</th></tr></thead>
                     <tbody>
-                        ${MockData.schools.map(s => `
+                        ${_cachedSchools.map(s => `
                         <tr>
-                            <td>${Components.userCell(s.name, s.city)}</td>
-                            <td><span class="badge badge-primary">${s.plan}</span></td>
-                            <td><strong>${formatCurrency(s.revenue)}</strong></td>
-                            <td>${s.joined}</td>
+                            <td>${Components.userCell(s.name, s.city || '-')}</td>
+                            <td><span class="badge badge-primary">${s.plan || '-'}</span></td>
+                            <td><strong>${formatCurrency(s.revenue || 0)}</strong></td>
+                            <td>${s.joined || s.created_at || '-'}</td>
                             <td><button class="btn btn-sm btn-outline" onclick="alert('Upgrade plan feature')">Change Plan</button></td>
                         </tr>`).join('')}
                     </tbody>
@@ -220,7 +232,7 @@ function renderGlobalAnalytics() {
                 labels: MockData.monthLabels,
                 datasets: [{
                     label: 'Revenue (₹)',
-                    data: MockData.monthlyRevenue,
+                    data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
                     backgroundColor: 'rgba(99, 102, 241, 0.6)',
                     borderRadius: 6
                 }]
@@ -248,7 +260,7 @@ function initSuperAdminCharts() {
             labels: MockData.monthLabels,
             datasets: [{
                 label: 'Revenue',
-                data: MockData.monthlyRevenue,
+                data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
                 borderColor: '#6366F1',
                 backgroundColor: 'rgba(99, 102, 241, 0.1)',
                 borderWidth: 2.5,

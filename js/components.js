@@ -188,15 +188,17 @@ const Components = {
     },
 
     /**
-     * Branding Utility: Get current school info
+     * Branding Utility: Get current school info from session (no MockData).
      */
     getCurrentSchool() {
         const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
         if (user.role === 'superadmin') return { name: 'System Admin', city: 'Platform', logo: '' };
-        
-        // For other roles, find their school
-        const school = (MockData.schools || []).find(s => s.id === (user.schoolId || 1));
-        return school || MockData.schools[0];
+        // School info is stored in the session object after login
+        return {
+            name:   user.schoolName || user.school || 'School',
+            city:   '',
+            logo:   ''
+        };
     },
 
     /**
@@ -276,6 +278,34 @@ const Components = {
         }
         document.getElementById('appModal').classList.add('show');
         document.getElementById('modalOverlay').classList.add('show');
+    },
+
+    /**
+     * Toast notification display
+     */
+    showNotification(message, type = 'info') {
+        let container = document.getElementById('toastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toastContainer';
+            container.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:10px;pointer-events:none;';
+            document.body.appendChild(container);
+        }
+        const toast = document.createElement('div');
+        const bg = type === 'success' ? '#10b981' : (type === 'error' || type === 'danger' ? '#ef4444' : '#6366f1');
+        toast.style.cssText = `background:${bg};color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,0.25);pointer-events:auto;transition:all 0.3s ease;display:flex;align-items:center;gap:10px;`;
+        const icon = type === 'success' ? 'check-circle-fill' : (type === 'error' || type === 'danger' ? 'exclamation-circle-fill' : 'info-circle-fill');
+        toast.innerHTML = `<i class="bi bi-${icon}"></i> <span>${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(10px)';
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    },
+
+    showToast(message, type = 'info') {
+        return this.showNotification(message, type);
     },
 
     /**

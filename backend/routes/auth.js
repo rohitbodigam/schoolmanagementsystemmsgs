@@ -33,14 +33,21 @@ router.post('/login', loginLimiter, async (req, res) => {
         const passwordHash = crypto.createHash('sha256').update(password).digest('hex');
 
         // Look up user in the database
-        const { data: user, error } = await supabase
+        const { data: users, error } = await supabase
             .from('users')
             .select('*')
             .eq('user_id', userId)
             .eq('role', role)
-            .single();
+            .limit(1);
 
-        if (error || !user) {
+        const user = (users && users.length > 0) ? users[0] : null;
+
+        if (error) {
+            console.error(`[Auth:Login] Supabase DB lookup error for user_id='${userId}':`, error.message || error);
+            return res.status(401).json({ error: 'Invalid credentials or database connection failed' });
+        }
+        if (!user) {
+            console.warn(`[Auth:Login] User '${userId}' with role '${role}' not found in database`);
             return res.status(401).json({ error: 'Invalid credentials' });
         }
 
@@ -64,8 +71,9 @@ router.post('/login', loginLimiter, async (req, res) => {
             name: user.name,
             role: user.role,
             email: user.email,
-            
-            
+            phone: user.phone || null,
+            schoolId: user.school_id || null,
+            schoolName: user.school_name || null,
             subject: user.subject,
             class: user.class,
             status: user.status

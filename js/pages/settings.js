@@ -90,15 +90,6 @@ async function saveProfileSettings() {
 
     const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
 
-    // Update Supabase users table if connected
-    if (typeof DB !== 'undefined' && DB_READY && supabase) {
-        const { error } = await supabase
-            .from('users')
-            .update({ name, email: email || null })
-            .eq('user_id', user.userId);
-        if (error) console.error('[Settings] Profile update error:', error);
-    }
-
     // Update local session
     user.name  = name;
     user.email = email;
@@ -333,24 +324,12 @@ function renderSystemSettings() {
     </div>`;
 }
 
-function exportAllData() {
-    const data = {
-        schools:  MockData.schools,
-        students: MockData.students,
-        teachers: MockData.teachers,
-        fees:     MockData.fees,
-        marks:    MockData.marks,
-        exported: new Date().toISOString()
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `schoolsync_export_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    Components.showNotification('Data exported successfully!', 'success');
+async function exportAllData() {
+    // Data is stored in Supabase — fetch from API for export
+    const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
+    Components.showNotification('Export: Please use the Supabase dashboard or API to export data securely.', 'info');
 }
+
 
 function clearLocalCache() {
     if (!confirm('This will clear all locally cached data. You will be logged out. Continue?')) return;

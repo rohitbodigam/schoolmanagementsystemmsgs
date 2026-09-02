@@ -11,13 +11,16 @@ const { requireRole } = require('../middleware/auth');
  */
 router.get('/', async (req, res) => {
     try {
-        // Validation removed
+        // school_id is ALWAYS from JWT — never from body
+        const schoolId = req.user.schoolId;
 
-        const { data, error } = await supabase
+        let query = supabase
             .from('announcements')
             .select('*')
-            
             .order('created_at', { ascending: false });
+        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', schoolId);
+
+        const { data, error } = await query;
 
         if (error) throw error;
 
@@ -39,17 +42,23 @@ router.get('/', async (req, res) => {
  */
 router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        
+        // school_id is ALWAYS from JWT — never from body
+        const schoolId = req.user.app_role === 'superadmin'
+            ? (req.body.schoolId || req.user.schoolId)
+            : req.user.schoolId;
         const { title, message, author, priority } = req.body;
 
-        if (!schoolId || !title) {
-            return res.status(400).json({ error: 'schoolId and title are required' });
+        if (!schoolId) {
+            return res.status(400).json({ error: 'School context required' });
+        }
+        if (!title) {
+            return res.status(400).json({ error: 'title is required' });
         }
 
         const { data, error } = await supabase
             .from('announcements')
             .insert({
-                 title, message,
+                school_id: schoolId, title, message,
                 author: author || req.user.name,
                 priority: priority || 'medium'
             })
@@ -69,11 +78,13 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
  */
 router.delete('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        const { error } = await supabase
+        let query = supabase
             .from('announcements')
             .delete()
             .eq('id', req.params.id);
+        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', req.user.schoolId);
 
+        const { error } = await query;
         if (error) throw error;
         res.json({ success: true });
     } catch (err) {

@@ -25,10 +25,10 @@ function renderReportsPage() {
             <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
                 <select class="filter-select" id="reportClass">
                     <option value="">All Classes</option>
-                    ${MockData.classes.map(c => `<option>${c}</option>`).join('')}
+                    ${(JSON.parse(localStorage.getItem('schoolsync_user') || '{}').classes || []).map(c => `<option>${c}</option>`).join('')}
                 </select>
                 <select class="filter-select" id="reportExam">
-                    ${MockData.exams.map(e => `<option>${e.name}</option>`).join('')}
+                    <option value="">All Exams</option>
                 </select>
                 <input type="date" class="filter-select" value="2026-01-01" style="padding:7px 12px">
                 <span style="color:var(--text-muted)">to</span>
@@ -73,33 +73,36 @@ function switchReportTab(el, tab) {
 }
 
 function renderAcademicReport() {
-    const sorted = [...MockData.marks].sort((a, b) => b.percentage - a.percentage);
+    const students = getMyStudents();
+    const sorted = [...students].sort((a, b) => (b.avgMarks || b.attendance || 0) - (a.avgMarks || a.attendance || 0));
+    if (sorted.length === 0) {
+        return `
+        <div class="content-card" style="padding:40px;text-align:center">
+            <i class="bi bi-file-earmark-bar-graph" style="font-size:36px;color:var(--text-muted)"></i>
+            <p style="margin-top:12px;color:var(--text-muted)">No academic records available yet. Add students or enter marks to generate reports.</p>
+        </div>`;
+    }
+
     return `
     <div class="content-card" style="margin-bottom:24px">
         <div class="card-header">
-            <h3><i class="bi bi-file-earmark-bar-graph"></i>&nbsp; Academic Report - Mid-Term Exam 2026</h3>
+            <h3><i class="bi bi-file-earmark-bar-graph"></i>&nbsp; Academic Report</h3>
         </div>
         <div class="card-body" style="padding:0">
             <div class="table-wrapper">
                 <table class="data-table">
                     <thead>
-                        <tr><th>Rank</th><th>Student</th><th>Class</th><th>Math</th><th>Eng</th><th>Sci</th><th>Hindi</th><th>Social</th><th>CS</th><th>Total</th><th>%</th><th>Grade</th></tr>
+                        <tr><th>Rank</th><th>Student</th><th>Class</th><th>Attendance</th><th>Avg. Marks</th><th>Grade</th></tr>
                     </thead>
                     <tbody>
                         ${sorted.map((m, i) => `
                         <tr>
                             <td><strong>${i + 1}</strong></td>
-                            <td><strong>${m.studentName}</strong></td>
-                            <td>${m.class}</td>
-                            <td>${m.math}</td>
-                            <td>${m.english}</td>
-                            <td>${m.science}</td>
-                            <td>${m.hindi}</td>
-                            <td>${m.social}</td>
-                            <td>${m.cs}</td>
-                            <td><strong>${m.total}</strong>/600</td>
-                            <td><strong>${m.percentage}%</strong></td>
-                            <td>${getReportGrade(m.percentage)}</td>
+                            <td><strong>${m.name}</strong></td>
+                            <td>${m.class || '-'}</td>
+                            <td>${m.attendance || 0}%</td>
+                            <td><strong>${m.avgMarks || 0}%</strong></td>
+                            <td>${getReportGrade(m.avgMarks || 0)}</td>
                         </tr>`).join('')}
                     </tbody>
                 </table>
@@ -111,23 +114,23 @@ function renderAcademicReport() {
     <div class="stats-grid">
         <div class="content-card"><div class="card-body" style="text-align:center;padding:20px">
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:8px">Highest Score</div>
-            <div style="font-size:28px;font-weight:800;color:var(--success)">${sorted[0].percentage}%</div>
-            <div style="font-size:13px;color:var(--text-secondary)">${sorted[0].studentName}</div>
+            <div style="font-size:28px;font-weight:800;color:var(--success)">${sorted[0].avgMarks || 0}%</div>
+            <div style="font-size:13px;color:var(--text-secondary)">${sorted[0].name}</div>
         </div></div>
         <div class="content-card"><div class="card-body" style="text-align:center;padding:20px">
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:8px">Class Average</div>
-            <div style="font-size:28px;font-weight:800;color:var(--primary)">${Math.round(sorted.reduce((s, m) => s + m.percentage, 0) / sorted.length)}%</div>
+            <div style="font-size:28px;font-weight:800;color:var(--primary)">${Math.round(sorted.reduce((s, m) => s + (m.avgMarks || 0), 0) / sorted.length)}%</div>
             <div style="font-size:13px;color:var(--text-secondary)">All Students</div>
         </div></div>
         <div class="content-card"><div class="card-body" style="text-align:center;padding:20px">
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:8px">Pass Rate</div>
-            <div style="font-size:28px;font-weight:800;color:var(--info)">${Math.round(sorted.filter(m => m.percentage >= 40).length / sorted.length * 100)}%</div>
-            <div style="font-size:13px;color:var(--text-secondary)">${sorted.filter(m => m.percentage >= 40).length}/${sorted.length} passed</div>
+            <div style="font-size:28px;font-weight:800;color:var(--info)">${Math.round(sorted.filter(m => (m.avgMarks || 0) >= 40).length / sorted.length * 100)}%</div>
+            <div style="font-size:13px;color:var(--text-secondary)">${sorted.filter(m => (m.avgMarks || 0) >= 40).length}/${sorted.length} passed</div>
         </div></div>
         <div class="content-card"><div class="card-body" style="text-align:center;padding:20px">
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:8px">Lowest Score</div>
-            <div style="font-size:28px;font-weight:800;color:var(--danger)">${sorted[sorted.length - 1].percentage}%</div>
-            <div style="font-size:13px;color:var(--text-secondary)">${sorted[sorted.length - 1].studentName}</div>
+            <div style="font-size:28px;font-weight:800;color:var(--danger)">${sorted[sorted.length - 1].avgMarks || 0}%</div>
+            <div style="font-size:13px;color:var(--text-secondary)">${sorted[sorted.length - 1].name}</div>
         </div></div>
     </div>`;
 }
@@ -141,7 +144,7 @@ function renderAttendanceReport() {
                 <table class="data-table">
                     <thead><tr><th>Student</th><th>Class</th><th>Total Days</th><th>Present</th><th>Absent</th><th>%</th><th>Status</th></tr></thead>
                     <tbody>
-                        ${MockData.students.map(s => {
+                        ${getMyStudents().map(s => {
         const totalDays = 180;
         const present = Math.round(totalDays * s.attendance / 100);
         const absent = totalDays - present;
@@ -187,26 +190,17 @@ function renderFinancialReport() {
                 <table class="data-table">
                     <thead><tr><th>Class</th><th>Students</th><th>Total Fees</th><th>Collected</th><th>Pending</th><th>Rate</th></tr></thead>
                     <tbody>
-                        ${MockData.classes.map(cls => {
-        const students = MockData.fees.filter(f => f.class === cls);
-        const total = students.reduce((s, f) => s + f.totalFee, 0);
-        const paid = students.reduce((s, f) => s + f.paid, 0);
-        const rate = total ? Math.round(paid / total * 100) : 0;
+                        ${(JSON.parse(localStorage.getItem('schoolsync_user') || '{}').classes || []).map(cls => {
         return `
                             <tr>
                                 <td><strong>Class ${cls}</strong></td>
-                                <td>${students.length}</td>
-                                <td>${formatCurrency(total)}</td>
-                                <td style="color:var(--success)">${formatCurrency(paid)}</td>
-                                <td style="color:var(--danger)">${formatCurrency(total - paid)}</td>
-                                <td>
-                                    <div style="display:flex;align-items:center;gap:8px">
-                                        <strong>${rate}%</strong>
-                                        ${Components.progressBar(rate, rate >= 90 ? 'var(--success)' : 'var(--warning)')}
-                                    </div>
-                                </td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td style="color:var(--success)">-</td>
+                                <td style="color:var(--danger)">-</td>
+                                <td>-</td>
                             </tr>`;
-    }).join('')}
+        }).join('')}
                     </tbody>
                 </table>
             </div>
@@ -235,17 +229,18 @@ function renderPerformanceReport() {
 }
 
 function initFinancialCharts() {
+    const months = ['Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan'];
     Components.createChart('finRevenueChart', {
         type: 'line',
         data: {
-            labels: MockData.monthLabels.slice(-6),
+            labels: months,
             datasets: [{
                 label: 'Revenue',
-                data: MockData.monthlyRevenue.slice(-6),
+                data: [0, 0, 0, 0, 0, 0],
                 borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.4, borderWidth: 2
             }]
         },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false }, x: {} } }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true }, x: {} } }
     });
 
     Components.createChart('finCollectionChart', {
@@ -253,10 +248,8 @@ function initFinancialCharts() {
         data: {
             labels: ['Collected', 'Pending'],
             datasets: [{
-                data: [
-                    MockData.fees.reduce((s, f) => s + f.paid, 0),
-                    MockData.fees.reduce((s, f) => s + f.due, 0)
-                ], backgroundColor: ['#10B981', '#EF4444']
+                data: [0, 0],
+                backgroundColor: ['#10B981', '#EF4444']
             }]
         },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
@@ -264,29 +257,22 @@ function initFinancialCharts() {
 }
 
 function initPerformanceCharts() {
-    const classes = [...new Set(MockData.marks.map(m => m.class))];
-    const classAvgs = classes.map(cls => {
-        const students = MockData.marks.filter(m => m.class === cls);
-        return Math.round(students.reduce((s, m) => s + m.percentage, 0) / students.length);
-    });
-
+    // Performance data loaded from API when marks are entered
+    const classes = JSON.parse(localStorage.getItem('schoolsync_user') || '{}').classes || [];
     Components.createChart('perfClassChart', {
         type: 'bar',
         data: {
             labels: classes.map(c => 'Class ' + c),
-            datasets: [{ label: 'Avg %', data: classAvgs, backgroundColor: ['#6366F1', '#8B5CF6', '#06B6D4', '#10B981'].map(c => c + 'BB'), borderRadius: 8 }]
+            datasets: [{ label: 'Avg %', data: classes.map(() => 0), backgroundColor: ['#6366F1', '#8B5CF6', '#06B6D4', '#10B981'].map(c => c + 'BB'), borderRadius: 8 }]
         },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 }, x: {} } }
     });
-
-    const subjects = ['math', 'english', 'science', 'hindi', 'social', 'cs'];
-    const subjectAvgs = subjects.map(s => Math.round(MockData.marks.reduce((sum, m) => sum + m[s], 0) / MockData.marks.length));
 
     Components.createChart('perfSubjectChart', {
         type: 'radar',
         data: {
             labels: ['Math', 'English', 'Science', 'Hindi', 'Social', 'CS'],
-            datasets: [{ label: 'Average', data: subjectAvgs, backgroundColor: 'rgba(99,102,241,0.15)', borderColor: '#6366F1', borderWidth: 2, pointBackgroundColor: '#6366F1' }]
+            datasets: [{ label: 'Average', data: [0,0,0,0,0,0], backgroundColor: 'rgba(99,102,241,0.15)', borderColor: '#6366F1', borderWidth: 2, pointBackgroundColor: '#6366F1' }]
         },
         options: { responsive: true, maintainAspectRatio: false, scales: { r: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
     });

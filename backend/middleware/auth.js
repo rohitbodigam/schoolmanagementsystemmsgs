@@ -8,15 +8,16 @@
  */
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || 'schoolsync-default-secret';
+const JWT_SECRET = process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || '1258fce4-53c7-4758-a631-b9e76610917e';
 
 /**
  * Middleware: Verify JWT token from Authorization header.
  * Attaches { userId, role, schoolId, name } to req.user
  */
 function verifyToken(req, res, next) {
+    const url = req.originalUrl || req.path;
     // Allow login and health check without token
-    if (req.path === '/api/auth/login' || req.path === '/api/health') {
+    if (url.startsWith('/api/auth/login') || url.startsWith('/api/health')) {
         return next();
     }
 
@@ -29,7 +30,7 @@ function verifyToken(req, res, next) {
 
     try {
         const decoded = jwt.verify(token, JWT_SECRET);
-        req.user = decoded; // { userId, role, schoolId, name, schoolName }
+        req.user = decoded; // { userId, role, schoolId, name }
         next();
     } catch (err) {
         return res.status(401).json({ error: 'Invalid or expired token' });
@@ -64,7 +65,7 @@ function generateToken(user) {
             name: user.name,
             id: user.id
         },
-        process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || 'schoolsync-default-secret',
+        JWT_SECRET,
         { expiresIn: '24h' }
     );
 }
