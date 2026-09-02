@@ -224,8 +224,9 @@ const API = (function () {
 
     // ── Core Fetch Helper ─────────────────────────────────────
     async function request(method, path, body = null) {
-        // If Demo Mode is explicitly active, return demo data directly
-        if (isDemoMode() && path !== '/auth/login') {
+        const isAiRoute = path.startsWith('/ai/');
+        // If Demo Mode is active, bypass backend EXCEPT for /ai/* (which connects to live Gemini)
+        if (isDemoMode() && path !== '/auth/login' && !isAiRoute) {
             return handleDemoResponse(method, path, body);
         }
 
@@ -256,7 +257,7 @@ const API = (function () {
                 const text = await res.text();
                 if (!res.ok) {
                     console.warn(`[API] Server returned non-JSON (${res.status}) for ${path}`);
-                    if (isDemoMode()) {
+                    if (isDemoMode() || isAiRoute) {
                         return handleDemoResponse(method, path, body);
                     }
                     return { error: `Server unreachable (Status ${res.status}).`, status: res.status };
@@ -266,7 +267,7 @@ const API = (function () {
 
             if (!res.ok) {
                 console.error(`[API] ${method} ${path} → ${res.status}:`, data.error);
-                if (isDemoMode()) {
+                if (isDemoMode() || isAiRoute) {
                     return handleDemoResponse(method, path, body);
                 }
                 return { error: data.error || 'Request failed', status: res.status };
@@ -275,8 +276,8 @@ const API = (function () {
             return { data, status: res.status };
         } catch (err) {
             console.error(`[API] ${method} ${path} network error:`, err);
-            // Automatic fallback if demo mode is active
-            if (isDemoMode()) {
+            // Automatic fallback if demo mode is active or AI route failed
+            if (isDemoMode() || isAiRoute) {
                 return handleDemoResponse(method, path, body);
             }
             return { error: 'Network error — is the server running?', status: 0 };

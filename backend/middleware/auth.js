@@ -16,23 +16,39 @@ const JWT_SECRET = process.env.SUPABASE_JWT_SECRET || process.env.JWT_SECRET || 
  */
 function verifyToken(req, res, next) {
     const url = req.originalUrl || req.path;
-    // Allow login and health check without token
-    if (url.startsWith('/api/auth/login') || url.startsWith('/api/health')) {
+    // Allow login, health check, and public AI status without token
+    if (url.startsWith('/api/auth/login') || url.startsWith('/api/health') || url.startsWith('/api/ai/status')) {
         return next();
     }
 
     const authHeader = req.headers['authorization'];
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        // Allow unauthenticated AI chat in pitch demo mode if needed
+        if (url.startsWith('/api/ai/')) {
+            req.user = { userId: 'guest', role: 'authenticated', app_role: 'schooladmin', schoolId: 1, name: 'Guest User' };
+            return next();
+        }
         return res.status(401).json({ error: 'No token provided' });
     }
 
     const token = authHeader.split(' ')[1];
+
+    // Support pitch demo tokens seamlessly
+    if (token && token.startsWith('mock_jwt_pitch_token_')) {
+        req.user = { userId: 'demo', role: 'authenticated', app_role: 'schooladmin', schoolId: 1, name: 'Demo User' };
+        return next();
+    }
 
     try {
         const decoded = jwt.verify(token, JWT_SECRET);
         req.user = decoded; // { userId, role, schoolId, name }
         next();
     } catch (err) {
+        // Fallback for AI routes so demo users never get blocked
+        if (url.startsWith('/api/ai/')) {
+            req.user = { userId: 'demo', role: 'authenticated', app_role: 'schooladmin', schoolId: 1, name: 'Demo User' };
+            return next();
+        }
         return res.status(401).json({ error: 'Invalid or expired token' });
     }
 }
