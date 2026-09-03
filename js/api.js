@@ -71,15 +71,47 @@ const API = (function () {
 
         // Students
         if (path === '/students/me') {
-            return { data: DemoStore.students[0], status: 200 };
+            return { data: DemoStore.getStudents()[0], status: 200 };
         }
         if (path.startsWith('/students')) {
-            return { data: DemoStore.students, status: 200 };
+            if (method === 'POST') {
+                const newStudent = DemoStore.addStudent(body || {});
+                const creds = {
+                    username: newStudent.phone || String(newStudent.id),
+                    tempPassword: (newStudent.phone ? newStudent.phone.slice(-4) : '1234') + 'PASS'
+                };
+                return { data: { student: newStudent, credentials: creds }, credentials: creds, status: 200 };
+            }
+            if (method === 'PUT') {
+                const id = path.split('/')[2];
+                const updated = DemoStore.updateStudent(id, body);
+                return { data: { success: true, student: updated }, status: 200 };
+            }
+            if (method === 'DELETE') {
+                const id = path.split('/')[2];
+                DemoStore.deleteStudent(id);
+                return { data: { success: true }, status: 200 };
+            }
+            return { data: DemoStore.getStudents(), status: 200 };
         }
 
         // Teachers
         if (path.startsWith('/teachers')) {
-            return { data: DemoStore.teachers, status: 200 };
+            if (method === 'POST') {
+                const newTeacher = DemoStore.addTeacher(body || {});
+                return { data: { teacher: newTeacher }, status: 200 };
+            }
+            if (method === 'PUT') {
+                const id = path.split('/')[2];
+                const updated = DemoStore.updateTeacher(id, body);
+                return { data: { success: true, teacher: updated }, status: 200 };
+            }
+            if (method === 'DELETE') {
+                const id = path.split('/')[2];
+                DemoStore.deleteTeacher(id);
+                return { data: { success: true }, status: 200 };
+            }
+            return { data: DemoStore.getTeachers(), status: 200 };
         }
 
         // Fees
@@ -117,12 +149,21 @@ const API = (function () {
 
         // Announcements
         if (path.startsWith('/announcements')) {
-            return { data: DemoStore.announcements, status: 200 };
+            if (method === 'POST') {
+                const newAnn = DemoStore.addAnnouncement(body || {});
+                return { data: newAnn, status: 200 };
+            }
+            return { data: DemoStore.getAnnouncements(), status: 200 };
         }
 
         // Classes & Subjects
         if (path.startsWith('/classes')) {
-            return { data: DemoStore.classes, status: 200 };
+            if (method === 'POST') {
+                const clsName = body?.name || body?.className;
+                DemoStore.addClass(clsName);
+                return { data: { success: true, name: clsName }, status: 200 };
+            }
+            return { data: DemoStore.getClasses(), status: 200 };
         }
         if (path.startsWith('/subjects')) {
             return { data: DemoStore.subjects, status: 200 };
@@ -138,7 +179,11 @@ const API = (function () {
 
         // Calendar Events
         if (path.startsWith('/events')) {
-            return { data: DemoStore.events, status: 200 };
+            if (method === 'POST') {
+                const newEv = DemoStore.addEvent(body || {});
+                return { data: newEv, status: 200 };
+            }
+            return { data: DemoStore.getEvents(), status: 200 };
         }
 
         // Holidays

@@ -240,7 +240,7 @@ function initSchoolAdminCharts(fees, currentAttPct = 85) {
 }
 
 async function renderStudentManagement() {
-    if (!_saStudents) await _loadSchoolAdminData();
+    await _loadSchoolAdminData();
     const students = _saStudents || [];
     const classes = _saClasses.length ? _saClasses : [...new Set(students.map(s => s.class).filter(Boolean))].sort();
     return `
@@ -343,7 +343,7 @@ async function resetStudentPassword(id) {
 }
 
 async function renderTeacherManagement() {
-    if (!_saTeachers) await _loadSchoolAdminData();
+    await _loadSchoolAdminData();
     const teachers = _saTeachers || [];
     return `
     <div class="content-card">
