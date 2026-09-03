@@ -270,15 +270,14 @@ function toggleStudentAttendance(element, studentId) {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   DIRECT WHATSAPP ABSENT ALERT SENDER
+   DIRECT WHATSAPP ABSENT ALERT SENDER (WASENDER API)
 ══════════════════════════════════════════════════════════════ */
-function sendDirectAbsentWhatsApp(studentId) {
+async function sendDirectAbsentWhatsApp(studentId) {
     const students = _allStudents.length > 0 ? _allStudents : (typeof getMyStudents === 'function' ? getMyStudents() : []);
     const student = students.find(s => String(s.id) === String(studentId));
     if (!student) return;
 
     const phone = student.guardianPhone || student.parentPhone || student.phone || '+919876543210';
-    const cleanPhone = String(phone).replace(/\D/g, '');
     const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
     const schoolName = user.schoolName || user.school || 'St. Ignatius Academy';
     const dateStr = _selectedDate || new Date().toLocaleDateString();
@@ -286,21 +285,27 @@ function sendDirectAbsentWhatsApp(studentId) {
     const parentName = student.guardian || student.parentName || 'Parent';
     const msg = `Dear ${parentName}, Your child ${student.name} (Class ${student.class || '10-A'}) was marked ABSENT today (${dateStr}) at ${schoolName}. Please contact the school office if this was unexpected.`;
 
-    // 1. Record in message history
-    API.messages.send({
-        recipientType: 'parent',
-        recipientName: `${parentName} (${student.name})`,
-        phone: phone,
-        channel: 'whatsapp',
-        message: msg
-    });
+    try {
+        // Dispatch via WASender API Gateway
+        const res = await API.messages.send({
+            recipientType: 'parent',
+            recipientName: `${parentName} (${student.name})`,
+            phone: phone,
+            channel: 'whatsapp',
+            message: msg
+        });
 
-    // 2. Open WhatsApp Web / App directly in a new window / tab
-    window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`, '_blank');
-    Components.showNotification(`WhatsApp alert opened for ${student.name} (${phone})!`, 'success');
+        if (res && res.error) {
+            Components.showNotification(`WASender alert error: ${res.error}`, 'danger');
+        } else {
+            Components.showNotification(`🟢 WhatsApp alert sent to ${student.name}'s parent (${phone}) via WASender Gateway!`, 'success');
+        }
+    } catch(e) {
+        Components.showNotification(`Failed to dispatch WASender message: ${e.message}`, 'danger');
+    }
 }
 
-function sendAllAbsentWhatsAppAlerts() {
+async function sendAllAbsentWhatsAppAlerts() {
     const absentRecords = _attendanceRecords.filter(r => !r.present);
     if (absentRecords.length === 0) {
         Components.showNotification('All students are currently marked present! No absence notifications needed.', 'info');
@@ -312,39 +317,30 @@ function sendAllAbsentWhatsAppAlerts() {
     const schoolName = user.schoolName || user.school || 'St. Ignatius Academy';
     const dateStr = _selectedDate || new Date().toLocaleDateString();
 
-    let firstPhone = '';
-    let firstMsg = '';
+    let dispatchedCount = 0;
 
-    absentRecords.forEach((r, idx) => {
+    for (const r of absentRecords) {
         const student = students.find(s => String(s.id) === String(r.studentId));
         const sName = student ? student.name : r.name;
         const sClass = student ? (student.class || r.class) : r.class;
         const pName = student ? (student.guardian || student.parentName || 'Parent') : 'Parent';
         const phone = student ? (student.guardianPhone || student.parentPhone || student.phone) : '+919876543210';
-        const cleanPhone = String(phone).replace(/\D/g, '');
 
         const msg = `Dear ${pName}, Your child ${sName} (${sClass}) was marked ABSENT today (${dateStr}) at ${schoolName}. Please contact the school office if this was unexpected.`;
 
-        if (idx === 0) {
-            firstPhone = cleanPhone;
-            firstMsg = msg;
-        }
-
-        // Record in message history
-        API.messages.send({
-            recipientType: 'parent',
-            recipientName: `${pName} (${sName})`,
-            phone: phone,
-            channel: 'whatsapp',
-            message: msg
-        });
-    });
-
-    if (firstPhone) {
-        window.open(`https://api.whatsapp.com/send?phone=${firstPhone}&text=${encodeURIComponent(firstMsg)}`, '_blank');
+        try {
+            await API.messages.send({
+                recipientType: 'parent',
+                recipientName: `${pName} (${sName})`,
+                phone: phone,
+                channel: 'whatsapp',
+                message: msg
+            });
+            dispatchedCount++;
+        } catch(e) {}
     }
 
-    Components.showNotification(`Dispatched WhatsApp absence alerts for ${absentRecords.length} absent student(s)!`, 'success');
+    Components.showNotification(`🟢 Dispatched WASender WhatsApp alerts to ${dispatchedCount} absent student parent(s)!`, 'success');
 }
 
 /* ══════════════════════════════════════════════════════════════

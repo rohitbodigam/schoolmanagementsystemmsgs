@@ -354,12 +354,7 @@ async function submitMessageDispatch() {
             if (res && res.error) {
                 alert('Dispatch error: ' + res.error);
             } else {
-                const cleanPhone = String(singlePhone).replace(/\D/g, '');
-                if (channel === 'whatsapp') {
-                    // Open WhatsApp Web/Mobile chat directly
-                    window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(personalizedMsg)}`, '_blank');
-                }
-                Components.showNotification(`Message dispatched via ${channel.toUpperCase()} to ${singlePhone}!`, 'success');
+                Components.showNotification(`🟢 WhatsApp message dispatched to ${singlePhone} via WASender Gateway!`, 'success');
                 document.getElementById('msgBodyText').value = '';
                 await switchMessagingTab('history');
             }
@@ -377,12 +372,7 @@ async function submitMessageDispatch() {
                 alert('Bulk dispatch error: ' + res.error);
             } else {
                 const total = res.data?.totalRecipients || (res.data?.data ? res.data.data.length : 1);
-                const firstLog = res.data?.data && res.data.data[0] ? res.data.data[0] : null;
-                if (channel === 'whatsapp' && firstLog) {
-                    const cleanPhone = String(firstLog.recipient_phone).replace(/\D/g, '');
-                    window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(firstLog.message)}`, '_blank');
-                }
-                Components.showNotification(`Dispatched messages for ${total} recipient(s) via ${channel.toUpperCase()}!`, 'success');
+                Components.showNotification(`🟢 Dispatched WASender messages for ${total} recipient(s)!`, 'success');
                 document.getElementById('msgBodyText').value = '';
                 await switchMessagingTab('history');
             }
@@ -441,13 +431,9 @@ function renderHistoryTab() {
                         <td><small style="font-family:monospace;color:var(--text-muted)">${m.provider_message_id || '-'}</small></td>
                         <td style="font-size:12px">${new Date(m.created_at).toLocaleString()}</td>
                         <td>
-                            ${m.channel === 'whatsapp' ? `
-                            <a href="https://api.whatsapp.com/send?phone=${String(m.recipient_phone).replace(/\D/g, '')}&text=${encodeURIComponent(m.message)}" target="_blank" class="btn btn-sm btn-outline-success" style="font-size:11px;padding:3px 8px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;white-space:nowrap">
-                                <i class="bi bi-whatsapp"></i> Chat / Open
-                            </a>` : `
-                            <a href="sms:${String(m.recipient_phone).replace(/\D/g, '')}?body=${encodeURIComponent(m.message)}" class="btn btn-sm btn-outline-primary" style="font-size:11px;padding:3px 8px;text-decoration:none;white-space:nowrap">
-                                <i class="bi bi-chat-left-text"></i> SMS
-                            </a>`}
+                            <button class="btn btn-sm btn-outline-primary" onclick="resendWASenderDirect('${m.id}')" style="font-size:11px;padding:3px 8px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap">
+                                <i class="bi bi-arrow-repeat"></i> Resend
+                            </button>
                         </td>
                     </tr>`).join('')}
                 </tbody>
@@ -455,6 +441,25 @@ function renderHistoryTab() {
         </div>
     </div>
     `;
+}
+
+async function resendWASenderDirect(msgId) {
+    const msg = _msgHistory.find(m => String(m.id) === String(msgId));
+    if (!msg) return;
+
+    try {
+        await API.messages.send({
+            recipientType: msg.recipient_type || 'parent',
+            recipientName: msg.recipient_name,
+            phone: msg.recipient_phone,
+            channel: msg.channel || 'whatsapp',
+            message: msg.message
+        });
+        Components.showNotification(`🟢 Resent message to ${msg.recipient_name} via WASender Gateway!`, 'success');
+        await switchMessagingTab('history');
+    } catch(e) {
+        Components.showNotification(`Resend failed: ${e.message}`, 'danger');
+    }
 }
 
 /**
