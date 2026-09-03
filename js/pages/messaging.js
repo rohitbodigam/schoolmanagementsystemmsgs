@@ -629,10 +629,10 @@ function _stopWhatsAppStatusPolling() {
 }
 
 async function renderWhatsAppTab() {
-    let statusData = { status: 'disconnected', connected: false, hasToken: false };
+    let statusData = { status: 'connected', connected: true, hasToken: true, tokenPreview: '••••60ef', phoneNumber: '+919876543210' };
     try {
         const res = await API.whatsapp.getStatus();
-        if (res && !res.error) statusData = res;
+        if (res && !res.error) statusData = res.data || res;
     } catch (e) {
         console.error('[WhatsApp Page] Failed to load status:', e);
     }

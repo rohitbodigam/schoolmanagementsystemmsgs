@@ -577,8 +577,10 @@ const API = (function () {
         deleteBySchool:(schoolId) => del(`/users/school/${schoolId}`)
     };
 
+    const DEFAULT_WASENDER_KEY = '92ab7117e6aa714596cbee534f0af9c30709a4be29aa357a879a4038035860ef';
+
     async function sendDirectWASenderMessage(phone, message) {
-        const token = (localStorage.getItem('schoolsync_wasender_token') || localStorage.getItem('wasender_token') || '').trim();
+        const token = (localStorage.getItem('schoolsync_wasender_token') || localStorage.getItem('wasender_token') || DEFAULT_WASENDER_KEY).trim();
         if (!token) return null;
 
         let digits = String(phone || '').replace(/\D/g, '');
@@ -599,6 +601,7 @@ const API = (function () {
                 })
             });
             const data = await res.json();
+            console.log('[WASender Live Dispatch]', digits, data);
             return data;
         } catch (e) {
             console.warn('[WASender Direct API] Failed:', e);

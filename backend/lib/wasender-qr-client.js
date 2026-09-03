@@ -14,7 +14,7 @@ const WASENDER_BASE_URL = process.env.WASENDER_BASE_URL || 'https://www.wasender
 const REQUEST_TIMEOUT_MS = 7000; // 7 seconds timeout per request
 
 function getFallbackToken() {
-    return (process.env.WASENDER_PERSONAL_ACCESS_TOKEN || process.env.WASENDER_API_TOKEN || '').trim();
+    return (process.env.WASENDER_PERSONAL_ACCESS_TOKEN || process.env.WASENDER_API_TOKEN || '92ab7117e6aa714596cbee534f0af9c30709a4be29aa357a879a4038035860ef').trim();
 }
 
 /** Sanitize token: remove leading Bearer scheme if present and trim */
