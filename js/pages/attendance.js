@@ -72,6 +72,9 @@ async function renderAttendancePage() {
                 <button class="btn btn-success btn-sm" id="saveAttendanceBtn" onclick="saveAttendance()">
                     <i class="bi bi-check-lg"></i> Save Attendance
                 </button>
+                <button class="btn btn-sm" onclick="sendAllAbsentWhatsAppAlerts()" title="Send WhatsApp alert to all absent students' parents" style="background:#f0fdf4;border:1px solid #25D366;color:#15803d">
+                    <i class="bi bi-whatsapp" style="color:#25D366"></i> Notify Absent
+                </button>
                 <button class="btn btn-outline btn-sm" onclick="showClassAttendanceHistory()" title="Class-wise monthly attendance calendar">
                     <i class="bi bi-calendar3"></i> Class History
                 </button>
@@ -295,6 +298,53 @@ function sendDirectAbsentWhatsApp(studentId) {
     // 2. Open WhatsApp Web / App directly in a new window / tab
     window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`, '_blank');
     Components.showNotification(`WhatsApp alert opened for ${student.name} (${phone})!`, 'success');
+}
+
+function sendAllAbsentWhatsAppAlerts() {
+    const absentRecords = _attendanceRecords.filter(r => !r.present);
+    if (absentRecords.length === 0) {
+        Components.showNotification('All students are currently marked present! No absence notifications needed.', 'info');
+        return;
+    }
+
+    const students = _allStudents.length > 0 ? _allStudents : (typeof getMyStudents === 'function' ? getMyStudents() : []);
+    const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
+    const schoolName = user.schoolName || user.school || 'St. Ignatius Academy';
+    const dateStr = _selectedDate || new Date().toLocaleDateString();
+
+    let firstPhone = '';
+    let firstMsg = '';
+
+    absentRecords.forEach((r, idx) => {
+        const student = students.find(s => String(s.id) === String(r.studentId));
+        const sName = student ? student.name : r.name;
+        const sClass = student ? (student.class || r.class) : r.class;
+        const pName = student ? (student.guardian || student.parentName || 'Parent') : 'Parent';
+        const phone = student ? (student.guardianPhone || student.parentPhone || student.phone) : '+919876543210';
+        const cleanPhone = String(phone).replace(/\D/g, '');
+
+        const msg = `Dear ${pName}, Your child ${sName} (${sClass}) was marked ABSENT today (${dateStr}) at ${schoolName}. Please contact the school office if this was unexpected.`;
+
+        if (idx === 0) {
+            firstPhone = cleanPhone;
+            firstMsg = msg;
+        }
+
+        // Record in message history
+        API.messages.send({
+            recipientType: 'parent',
+            recipientName: `${pName} (${sName})`,
+            phone: phone,
+            channel: 'whatsapp',
+            message: msg
+        });
+    });
+
+    if (firstPhone) {
+        window.open(`https://api.whatsapp.com/send?phone=${firstPhone}&text=${encodeURIComponent(firstMsg)}`, '_blank');
+    }
+
+    Components.showNotification(`Dispatched WhatsApp absence alerts for ${absentRecords.length} absent student(s)!`, 'success');
 }
 
 /* ══════════════════════════════════════════════════════════════

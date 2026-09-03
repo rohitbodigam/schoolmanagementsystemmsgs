@@ -389,7 +389,12 @@ const DemoStore = (function () {
         const { recipientGroup, classFilter, recipientType, channel, message } = data;
         let targetStudents = [...students];
 
-        if (classFilter && classFilter !== 'all') {
+        // If filtering for only absent students
+        if (recipientGroup === 'absent' || data.onlyAbsent || classFilter === 'absent') {
+            const todayRecords = getAttendance();
+            const absentIds = todayRecords.filter(r => !r.present).map(r => String(r.studentId));
+            targetStudents = targetStudents.filter(s => absentIds.includes(String(s.id)));
+        } else if (classFilter && classFilter !== 'all') {
             targetStudents = targetStudents.filter(s => s.class === classFilter);
         }
 

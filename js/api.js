@@ -227,7 +227,7 @@ const API = (function () {
         if (path === '/messages/preferences') {
             return { data: DemoStore.messagePreferences, status: 200 };
         }
-        if (path === '/messages/send-bulk') {
+        if (path === '/messages/bulk' || path === '/messages/send-bulk') {
             const res = DemoStore.sendBulkMessages(body || {});
             return { data: res, ...res, status: 200 };
         }

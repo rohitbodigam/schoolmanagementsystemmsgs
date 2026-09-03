@@ -157,13 +157,14 @@ function renderComposeTab() {
                 <div>
                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px">Target Scope</label>
                     <select class="form-input-custom" id="msgScope" onchange="toggleScopeInputs(); updateMessagePreview()">
+                        <option value="individual">Single Recipient</option>
+                        <option value="absent">Only Absent Students Today</option>
                         <option value="class">Specific Class</option>
                         <option value="school">Entire School (All)</option>
-                        <option value="individual">Single Recipient</option>
                     </select>
                 </div>
 
-                <div id="scopeClassWrapper">
+                <div id="scopeClassWrapper" style="display:none">
                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px">Select Class</label>
                     <select class="form-input-custom" id="msgClassFilter" onchange="updateMessagePreview()">
                         <option value="all">All Classes</option>
@@ -171,7 +172,7 @@ function renderComposeTab() {
                     </select>
                 </div>
 
-                <div id="scopeSingleWrapper" style="display:none">
+                <div id="scopeSingleWrapper">
                     <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px">Select Student / Parent or Type Mobile</label>
                     <select class="form-input-custom" id="msgSingleStudentSelect" style="margin-bottom:8px" onchange="onSelectSingleRecipient(this.value)">
                         <option value="">-- Choose from Registered Students --</option>
@@ -364,8 +365,9 @@ async function submitMessageDispatch() {
             }
         } else {
             const res = await API.messages.sendBulk({
-                recipientGroup: recipientType === 'teacher' ? 'teachers' : 'students',
-                classFilter: scope === 'class' ? classFilter : 'all',
+                recipientGroup: scope === 'absent' ? 'absent' : (recipientType === 'teacher' ? 'teachers' : 'students'),
+                classFilter: scope === 'class' ? classFilter : (scope === 'absent' ? 'absent' : 'all'),
+                onlyAbsent: scope === 'absent',
                 recipientType,
                 channel,
                 message
@@ -374,7 +376,13 @@ async function submitMessageDispatch() {
             if (res && res.error) {
                 alert('Bulk dispatch error: ' + res.error);
             } else {
-                Components.showNotification(`Bulk campaign dispatched for ${res.data?.totalRecipients || 1} recipients via ${channel.toUpperCase()}!`, 'success');
+                const total = res.data?.totalRecipients || (res.data?.data ? res.data.data.length : 1);
+                const firstLog = res.data?.data && res.data.data[0] ? res.data.data[0] : null;
+                if (channel === 'whatsapp' && firstLog) {
+                    const cleanPhone = String(firstLog.recipient_phone).replace(/\D/g, '');
+                    window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(firstLog.message)}`, '_blank');
+                }
+                Components.showNotification(`Dispatched messages for ${total} recipient(s) via ${channel.toUpperCase()}!`, 'success');
                 document.getElementById('msgBodyText').value = '';
                 await switchMessagingTab('history');
             }
