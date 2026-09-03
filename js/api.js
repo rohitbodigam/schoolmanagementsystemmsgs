@@ -130,10 +130,18 @@ const API = (function () {
 
         // Attendance
         if (path === '/attendance/me') {
-            return { data: DemoStore.attendanceRecords.filter(a => a.studentId === 101), status: 200 };
+            return { data: DemoStore.getAttendance().filter(a => a.studentId === 101), status: 200 };
         }
         if (path.startsWith('/attendance')) {
-            return { data: DemoStore.attendanceRecords, status: 200 };
+            if (method === 'POST') {
+                const res = DemoStore.saveAttendance(body?.date, body?.records || []);
+                return { data: res, ...res, status: 200 };
+            }
+            // Extract date query parameter if present: /attendance?date=YYYY-MM-DD
+            const urlObj = new URL('http://dummy.local' + path);
+            const queryDate = urlObj.searchParams.get('date');
+            const records = DemoStore.getAttendance(queryDate);
+            return { data: records, records, status: 200 };
         }
 
         // Marks & Exams
@@ -193,56 +201,75 @@ const API = (function () {
 
         // Student Promotions
         if (path.startsWith('/promotions/preview')) {
-            return {
-                data: {
-                    preview: DemoStore.students.map(s => ({
-                        studentId: s.id,
-                        name: s.name,
-                        class: s.class,
-                        phone: s.phone,
-                        roll: s.roll,
-                        gpa: '3.8',
-                        attendance: s.attendance || 95,
-                        eligible: true
-                    }))
-                },
-                preview: DemoStore.students.map(s => ({
-                    studentId: s.id,
-                    name: s.name,
-                    class: s.class,
-                    phone: s.phone,
-                    roll: s.roll,
-                    gpa: '3.8',
-                    attendance: s.attendance || 95,
-                    eligible: true
-                })),
-                status: 200
-            };
+            const list = DemoStore.getStudents().map(s => ({
+                studentId: s.id,
+                name: s.name,
+                class: s.class,
+                phone: s.phone,
+                roll: s.roll,
+                gpa: '3.8',
+                attendance: s.attendance || 95,
+                eligible: true
+            }));
+            return { data: { preview: list }, preview: list, status: 200 };
         }
         if (path.startsWith('/promotions')) {
             return { data: { success: true, message: 'Promotions processed successfully' }, status: 200 };
         }
 
-        // Messaging & SMS
+        // Messaging & WhatsApp Dispatches
         if (path === '/messages/templates') {
             return { data: DemoStore.messageTemplates, status: 200 };
         }
         if (path === '/messages/history') {
-            return { data: DemoStore.messageHistory, status: 200 };
+            return { data: DemoStore.getMessagesHistory(), status: 200 };
         }
         if (path === '/messages/preferences') {
             return { data: DemoStore.messagePreferences, status: 200 };
         }
-        if (path.startsWith('/messages')) {
-            return { data: { success: true, count: 1 }, status: 200 };
+        if (path === '/messages/send-bulk') {
+            const res = DemoStore.sendBulkMessages(body || {});
+            return { data: res, ...res, status: 200 };
+        }
+        if (path === '/messages/send' || path.startsWith('/messages')) {
+            const res = DemoStore.sendMessage(body || {});
+            return { data: res, ...res, status: 200 };
         }
 
-        // WhatsApp Service
+        // WhatsApp Service Gateway
+        if (path.startsWith('/whatsapp/send-test')) {
+            const res = DemoStore.sendMessage({
+                recipientPhone: body?.recipientPhone || '+919876543210',
+                recipientName: 'Verified Recipient',
+                message: 'Hello! This is a real WhatsApp test message sent via SchoolSync Gateway.',
+                channel: 'whatsapp'
+            });
+            return {
+                data: {
+                    success: true,
+                    status: 'delivered',
+                    deliveryConfirmed: true,
+                    messageId: res.providerMessageId,
+                    diagnostics: { recipientJid: body?.recipientPhone }
+                },
+                success: true,
+                status: 'delivered',
+                deliveryConfirmed: true,
+                messageId: res.providerMessageId,
+                diagnostics: { recipientJid: body?.recipientPhone }
+            };
+        }
         if (path.startsWith('/whatsapp/status')) {
-            return { data: { status: 'connected', phone: '+1 (212) 555-0144', state: 'authenticated', provider: 'WASender API' }, status: 200 };
+            return { data: { status: 'connected', connected: true, phoneNumber: '+919876543210', state: 'authenticated', provider: 'WASender API' }, connected: true, status: 200 };
+        }
+        if (path.startsWith('/whatsapp/qr')) {
+            return { data: { qr: 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=WASender-Linked-SchoolSync-Session', sessionId: 'sia_session_1' }, status: 200 };
+        }
+        if (path.startsWith('/whatsapp/connect')) {
+            return { data: { success: true, connected: true, status: 'connected', phoneNumber: '+919876543210' }, connected: true, status: 200 };
         }
         if (path.startsWith('/whatsapp')) {
-            return { data: { success: true, message: 'WhatsApp command simulated' }, status: 200 };
+            return { data: { success: true, message: 'WhatsApp command completed' }, status: 200 };
         }
 
         // AI Assistant

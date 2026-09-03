@@ -172,8 +172,12 @@ function renderComposeTab() {
                 </div>
 
                 <div id="scopeSingleWrapper" style="display:none">
-                    <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px">Recipient Phone (E.164 / Indian)</label>
-                    <input class="form-input-custom" id="msgSinglePhone" placeholder="+919876543210 or 9876543210" onkeyup="updateMessagePreview()">
+                    <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px">Select Student / Parent or Type Mobile</label>
+                    <select class="form-input-custom" id="msgSingleStudentSelect" style="margin-bottom:8px" onchange="onSelectSingleRecipient(this.value)">
+                        <option value="">-- Choose from Registered Students --</option>
+                        ${getMyStudents().map(s => `<option value="${s.guardianPhone || s.phone}" data-name="${s.name}" data-parent="${s.guardian || s.parentName || 'Parent'}">${s.name} (${s.class}) — ${s.guardianPhone || s.phone}</option>`).join('')}
+                    </select>
+                    <input class="form-input-custom" id="msgSinglePhone" placeholder="Or enter phone number: +91 9876543210" onkeyup="updateMessagePreview()">
                 </div>
             </div>
 
@@ -209,7 +213,7 @@ function renderComposeTab() {
             <div style="background:var(--bg-hover);border:1px solid var(--border-color);border-radius:12px;padding:16px">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border-light)">
                     <span id="previewChannelBadge" class="badge badge-success"><i class="bi bi-whatsapp"></i> WhatsApp Preview</span>
-                    <span style="font-size:11px;color:var(--text-muted)">Sample Recipient: Ananya Singh</span>
+                    <span id="previewRecipientBadge" style="font-size:11px;color:var(--text-muted)">Sample Recipient: Alex Rivera</span>
                 </div>
 
                 <div style="background:var(--card-bg);border:1px solid var(--border-color);border-radius:10px;padding:14px;min-height:120px;font-size:13.5px;line-height:1.5;white-space:pre-wrap" id="previewTextContent">
@@ -224,6 +228,13 @@ function renderComposeTab() {
         </div>
     </div>
     `;
+}
+
+function onSelectSingleRecipient(phone) {
+    if (!phone) return;
+    const phoneInput = document.getElementById('msgSinglePhone');
+    if (phoneInput) phoneInput.value = phone;
+    updateMessagePreview();
 }
 
 function toggleScopeInputs() {
@@ -263,15 +274,25 @@ function updateMessagePreview() {
         previewBadge.innerHTML = channel === 'whatsapp' ? '<i class="bi bi-whatsapp"></i> WhatsApp Preview' : '<i class="bi bi-chat-left-text"></i> SMS Preview';
     }
 
+    const selectEl = document.getElementById('msgSingleStudentSelect');
+    const selectedOpt = selectEl && selectEl.selectedIndex > 0 ? selectEl.options[selectEl.selectedIndex] : null;
+    const sampleStudent = selectedOpt ? selectedOpt.getAttribute('data-name') : 'Alex Rivera';
+    const sampleParent  = selectedOpt ? selectedOpt.getAttribute('data-parent') : 'Marcus Rivera';
+
+    const recipBadge = document.getElementById('previewRecipientBadge');
+    if (recipBadge) {
+        recipBadge.textContent = `Target: ${sampleStudent}`;
+    }
+
     let sample = text
-        .replace(/{{\s*student_name\s*}}/g, 'Ananya Singh')
-        .replace(/{{\s*parent_name\s*}}/g, 'Mr. Ramesh Singh')
-        .replace(/{{\s*school_name\s*}}/g, user.schoolName || user.school || 'Springfield International Academy')
-        .replace(/{{\s*amount_due\s*}}/g, '12,500')
+        .replace(/{{\s*student_name\s*}}/g, sampleStudent)
+        .replace(/{{\s*parent_name\s*}}/g, sampleParent)
+        .replace(/{{\s*school_name\s*}}/g, user.schoolName || user.school || 'St. Ignatius Academy')
+        .replace(/{{\s*amount_due\s*}}/g, '45,000')
         .replace(/{{\s*date\s*}}/g, new Date().toLocaleDateString())
         .replace(/{{\s*attendance_status\s*}}/g, 'Absent')
-        .replace(/{{\s*percentage\s*}}/g, '88.5')
-        .replace(/{{\s*grade\s*}}/g, 'A');
+        .replace(/{{\s*percentage\s*}}/g, '96.0%')
+        .replace(/{{\s*grade\s*}}/g, 'A+');
 
     const previewBox = document.getElementById('previewTextContent');
     if (previewBox) {
@@ -294,7 +315,7 @@ async function submitMessageDispatch() {
     }
 
     if (scope === 'individual' && !singlePhone) {
-        alert('Please enter a recipient phone number for single message dispatch.');
+        alert('Please select or enter a recipient phone number for single message dispatch.');
         return;
     }
 
@@ -303,9 +324,13 @@ async function submitMessageDispatch() {
 
     try {
         if (scope === 'individual') {
+            const selectEl = document.getElementById('msgSingleStudentSelect');
+            const selectedOpt = selectEl && selectEl.selectedIndex > 0 ? selectEl.options[selectEl.selectedIndex] : null;
+            const recipientName = selectedOpt ? selectedOpt.getAttribute('data-name') : 'Individual Recipient';
+
             const res = await API.messages.send({
                 recipientType,
-                recipientName: 'Individual Recipient',
+                recipientName,
                 phone: singlePhone,
                 channel,
                 message
@@ -314,7 +339,7 @@ async function submitMessageDispatch() {
             if (res && res.error) {
                 alert('Dispatch error: ' + res.error);
             } else {
-                Components.showNotification(`Message dispatched successfully via ${channel.toUpperCase()}! (ID: ${res.data?.providerMessageId || 'SENT'})`, 'success');
+                Components.showNotification(`Message dispatched successfully via ${channel.toUpperCase()} to ${singlePhone}!`, 'success');
                 document.getElementById('msgBodyText').value = '';
                 await switchMessagingTab('history');
             }

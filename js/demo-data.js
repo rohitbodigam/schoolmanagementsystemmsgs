@@ -4,8 +4,8 @@
  * ============================================================
  * Provides rich, realistic data for pitch competitions,
  * demonstrations, and offline fallback scenarios.
- * Persists created students, teachers, classes, and fees to
- * localStorage so created items appear immediately.
+ * Persists created students, teachers, classes, fees,
+ * attendance records, and sent WhatsApp/SMS messages to localStorage.
  * ============================================================
  */
 
@@ -103,25 +103,25 @@ const DemoStore = (function () {
     ];
 
     const initialStudents = [
-        { id: 101, name: 'Alex Rivera', roll: '101', class: 'Class 10-A', gender: 'Male', email: 'alex.rivera@stignatius.edu', phone: '+1 555-0101', parentName: 'Marcus Rivera', guardian: 'Marcus Rivera', guardianPhone: '+1 555-0102', attendance: 96, attendance_pct: 96, avgMarks: 93, feeStatus: 'Paid', schoolId: 1, status: 'active' },
-        { id: 102, name: 'Sophia Chen', roll: '102', class: 'Class 10-A', gender: 'Female', email: 'sophia.chen@stignatius.edu', phone: '+1 555-0103', parentName: 'David Chen', guardian: 'David Chen', guardianPhone: '+1 555-0104', attendance: 98, attendance_pct: 98, avgMarks: 97, feeStatus: 'Paid', schoolId: 1, status: 'active' },
-        { id: 103, name: 'Liam Patel', roll: '103', class: 'Class 10-A', gender: 'Male', email: 'liam.patel@stignatius.edu', phone: '+1 555-0105', parentName: 'Raj Patel', guardian: 'Raj Patel', guardianPhone: '+1 555-0106', attendance: 92, attendance_pct: 92, avgMarks: 82, feeStatus: 'Partial', schoolId: 1, status: 'active' },
-        { id: 104, name: 'Emma Watson', roll: '104', class: 'Class 10-A', gender: 'Female', email: 'emma.watson@stignatius.edu', phone: '+1 555-0107', parentName: 'James Watson', guardian: 'James Watson', guardianPhone: '+1 555-0108', attendance: 94, attendance_pct: 94, avgMarks: 90, feeStatus: 'Paid', schoolId: 1, status: 'active' },
-        { id: 105, name: 'Noah Miller', roll: '105', class: 'Class 10-B', gender: 'Male', email: 'noah.miller@stignatius.edu', phone: '+1 555-0109', parentName: 'Thomas Miller', guardian: 'Thomas Miller', guardianPhone: '+1 555-0110', attendance: 91, attendance_pct: 91, avgMarks: 76, feeStatus: 'Due', schoolId: 1, status: 'active' },
-        { id: 106, name: 'Olivia Taylor', roll: '106', class: 'Class 10-B', gender: 'Female', email: 'olivia.taylor@stignatius.edu', phone: '+1 555-0111', parentName: 'Robert Taylor', guardian: 'Robert Taylor', guardianPhone: '+1 555-0112', attendance: 97, attendance_pct: 97, avgMarks: 88, feeStatus: 'Paid', schoolId: 1, status: 'active' },
-        { id: 107, name: 'Ethan Davis', roll: '107', class: 'Class 9-A', gender: 'Male', email: 'ethan.davis@stignatius.edu', phone: '+1 555-0113', parentName: 'William Davis', guardian: 'William Davis', guardianPhone: '+1 555-0114', attendance: 95, attendance_pct: 95, avgMarks: 92, feeStatus: 'Paid', schoolId: 1, status: 'active' },
-        { id: 108, name: 'Ava Martinez', roll: '108', class: 'Class 9-A', gender: 'Female', email: 'ava.martinez@stignatius.edu', phone: '+1 555-0115', parentName: 'Carlos Martinez', guardian: 'Carlos Martinez', guardianPhone: '+1 555-0116', attendance: 93, attendance_pct: 93, avgMarks: 89, feeStatus: 'Paid', schoolId: 1, status: 'active' },
-        { id: 109, name: 'Lucas Garcia', roll: '109', class: 'Class 11-A', gender: 'Male', email: 'lucas.garcia@stignatius.edu', phone: '+1 555-0117', parentName: 'Elena Garcia', guardian: 'Elena Garcia', guardianPhone: '+1 555-0118', attendance: 89, attendance_pct: 89, avgMarks: 78, feeStatus: 'Due', schoolId: 1, status: 'active' },
-        { id: 110, name: 'Mia Robinson', roll: '110', class: 'Class 12-A', gender: 'Female', email: 'mia.robinson@stignatius.edu', phone: '+1 555-0119', parentName: 'George Robinson', guardian: 'George Robinson', guardianPhone: '+1 555-0120', attendance: 99, attendance_pct: 99, avgMarks: 95, feeStatus: 'Paid', schoolId: 1, status: 'active' }
+        { id: 101, name: 'Alex Rivera', roll: '101', class: 'Class 10-A', gender: 'Male', email: 'alex.rivera@stignatius.edu', phone: '+919876543211', parentName: 'Marcus Rivera', guardian: 'Marcus Rivera', guardianPhone: '+919876543212', attendance: 96, attendance_pct: 96, avgMarks: 93, feeStatus: 'Paid', schoolId: 1, status: 'active' },
+        { id: 102, name: 'Sophia Chen', roll: '102', class: 'Class 10-A', gender: 'Female', email: 'sophia.chen@stignatius.edu', phone: '+919876543213', parentName: 'David Chen', guardian: 'David Chen', guardianPhone: '+919876543214', attendance: 98, attendance_pct: 98, avgMarks: 97, feeStatus: 'Paid', schoolId: 1, status: 'active' },
+        { id: 103, name: 'Liam Patel', roll: '103', class: 'Class 10-A', gender: 'Male', email: 'liam.patel@stignatius.edu', phone: '+919876543215', parentName: 'Raj Patel', guardian: 'Raj Patel', guardianPhone: '+919876543216', attendance: 92, attendance_pct: 92, avgMarks: 82, feeStatus: 'Partial', schoolId: 1, status: 'active' },
+        { id: 104, name: 'Emma Watson', roll: '104', class: 'Class 10-A', gender: 'Female', email: 'emma.watson@stignatius.edu', phone: '+919876543217', parentName: 'James Watson', guardian: 'James Watson', guardianPhone: '+919876543218', attendance: 94, attendance_pct: 94, avgMarks: 90, feeStatus: 'Paid', schoolId: 1, status: 'active' },
+        { id: 105, name: 'Noah Miller', roll: '105', class: 'Class 10-B', gender: 'Male', email: 'noah.miller@stignatius.edu', phone: '+919876543219', parentName: 'Thomas Miller', guardian: 'Thomas Miller', guardianPhone: '+919876543220', attendance: 91, attendance_pct: 91, avgMarks: 76, feeStatus: 'Due', schoolId: 1, status: 'active' },
+        { id: 106, name: 'Olivia Taylor', roll: '106', class: 'Class 10-B', gender: 'Female', email: 'olivia.taylor@stignatius.edu', phone: '+919876543221', parentName: 'Robert Taylor', guardian: 'Robert Taylor', guardianPhone: '+919876543222', attendance: 97, attendance_pct: 97, avgMarks: 88, feeStatus: 'Paid', schoolId: 1, status: 'active' },
+        { id: 107, name: 'Ethan Davis', roll: '107', class: 'Class 9-A', gender: 'Male', email: 'ethan.davis@stignatius.edu', phone: '+919876543223', parentName: 'William Davis', guardian: 'William Davis', guardianPhone: '+919876543224', attendance: 95, attendance_pct: 95, avgMarks: 92, feeStatus: 'Paid', schoolId: 1, status: 'active' },
+        { id: 108, name: 'Ava Martinez', roll: '108', class: 'Class 9-A', gender: 'Female', email: 'ava.martinez@stignatius.edu', phone: '+919876543225', parentName: 'Carlos Martinez', guardian: 'Carlos Martinez', guardianPhone: '+919876543226', attendance: 93, attendance_pct: 93, avgMarks: 89, feeStatus: 'Paid', schoolId: 1, status: 'active' },
+        { id: 109, name: 'Lucas Garcia', roll: '109', class: 'Class 11-A', gender: 'Male', email: 'lucas.garcia@stignatius.edu', phone: '+919876543227', parentName: 'Elena Garcia', guardian: 'Elena Garcia', guardianPhone: '+919876543228', attendance: 89, attendance_pct: 89, avgMarks: 78, feeStatus: 'Due', schoolId: 1, status: 'active' },
+        { id: 110, name: 'Mia Robinson', roll: '110', class: 'Class 12-A', gender: 'Female', email: 'mia.robinson@stignatius.edu', phone: '+919876543229', parentName: 'George Robinson', guardian: 'George Robinson', guardianPhone: '+919876543230', attendance: 99, attendance_pct: 99, avgMarks: 95, feeStatus: 'Paid', schoolId: 1, status: 'active' }
     ];
 
     const initialTeachers = [
-        { id: 1, name: 'Sarah Johnson', email: 'sarah.johnson@stignatius.edu', phone: '+1 (555) 489-1122', subject: 'Mathematics', qualification: 'M.Sc. Mathematics', classes: ['Class 9-A', 'Class 10-A', 'Class 12-A'], status: 'active', schoolId: 1 },
-        { id: 2, name: 'Michael Sterling', email: 'michael.sterling@stignatius.edu', phone: '+1 (555) 489-1123', subject: 'Physics', qualification: 'Ph.D. Applied Physics', classes: ['Class 10-A', 'Class 11-A', 'Class 12-A'], status: 'active', schoolId: 1 },
-        { id: 3, name: 'Elena Rostova', email: 'elena.rostova@stignatius.edu', phone: '+1 (555) 489-1124', subject: 'Computer Science', qualification: 'M.S. Computer Engineering', classes: ['Class 9-A', 'Class 10-A', 'Class 10-B', 'Class 11-A'], status: 'active', schoolId: 1 },
-        { id: 4, name: 'David Reynolds', email: 'david.reynolds@stignatius.edu', phone: '+1 (555) 489-1125', subject: 'English Literature', qualification: 'M.A. English', classes: ['Class 8-A', 'Class 9-A', 'Class 10-A'], status: 'active', schoolId: 1 },
-        { id: 5, name: 'Dr. Anita Sharma', email: 'anita.sharma@stignatius.edu', phone: '+1 (555) 489-1126', subject: 'Chemistry', qualification: 'Ph.D. Organic Chemistry', classes: ['Class 10-A', 'Class 11-A', 'Class 12-A'], status: 'active', schoolId: 1 },
-        { id: 6, name: 'Carlos Mendez', email: 'carlos.mendez@stignatius.edu', phone: '+1 (555) 489-1127', subject: 'Biology', qualification: 'M.Sc. Life Sciences', classes: ['Class 9-A', 'Class 10-B', 'Class 11-A'], status: 'active', schoolId: 1 }
+        { id: 1, name: 'Sarah Johnson', email: 'sarah.johnson@stignatius.edu', phone: '+919876543201', subject: 'Mathematics', qualification: 'M.Sc. Mathematics', classes: ['Class 9-A', 'Class 10-A', 'Class 12-A'], status: 'active', schoolId: 1 },
+        { id: 2, name: 'Michael Sterling', email: 'michael.sterling@stignatius.edu', phone: '+919876543202', subject: 'Physics', qualification: 'Ph.D. Applied Physics', classes: ['Class 10-A', 'Class 11-A', 'Class 12-A'], status: 'active', schoolId: 1 },
+        { id: 3, name: 'Elena Rostova', email: 'elena.rostova@stignatius.edu', phone: '+919876543203', subject: 'Computer Science', qualification: 'M.S. Computer Engineering', classes: ['Class 9-A', 'Class 10-A', 'Class 10-B', 'Class 11-A'], status: 'active', schoolId: 1 },
+        { id: 4, name: 'David Reynolds', email: 'david.reynolds@stignatius.edu', phone: '+919876543204', subject: 'English Literature', qualification: 'M.A. English', classes: ['Class 8-A', 'Class 9-A', 'Class 10-A'], status: 'active', schoolId: 1 },
+        { id: 5, name: 'Dr. Anita Sharma', email: 'anita.sharma@stignatius.edu', phone: '+919876543205', subject: 'Chemistry', qualification: 'Ph.D. Organic Chemistry', classes: ['Class 10-A', 'Class 11-A', 'Class 12-A'], status: 'active', schoolId: 1 },
+        { id: 6, name: 'Carlos Mendez', email: 'carlos.mendez@stignatius.edu', phone: '+919876543206', subject: 'Biology', qualification: 'M.Sc. Life Sciences', classes: ['Class 9-A', 'Class 10-B', 'Class 11-A'], status: 'active', schoolId: 1 }
     ];
 
     const initialClasses = ['Class 8-A', 'Class 9-A', 'Class 10-A', 'Class 10-B', 'Class 11-A', 'Class 12-A'];
@@ -149,16 +149,25 @@ const DemoStore = (function () {
         { id: 4, title: 'Parent-Teacher Meeting', description: 'Term 1 progress card review & mentoring', event_type: 'meeting', startDate: '2026-10-12', endDate: '2026-10-12', start_date: '2026-10-12', end_date: '2026-10-12', color: '#F59E0B' }
     ];
 
-    // ── Persistent Data Stores ────────────────────────────────
-    let students = getStored('students', initialStudents);
-    let teachers = getStored('teachers', initialTeachers);
-    let classes  = getStored('classes', initialClasses);
-    let fees     = getStored('fees', initialFees);
-    let announcements = getStored('announcements', initialAnnouncements);
-    let events   = getStored('events', initialEvents);
-    let schools  = initialSchools;
+    const initialMessageHistory = [
+        { id: 1, recipient: '+919876543212', recipient_phone: '+919876543212', recipient_name: 'Marcus Rivera (Alex Rivera)', channel: 'whatsapp', message: 'Fee payment receipt for ₹45,000 confirmed for Alex Rivera.', status: 'delivered', provider_message_id: 'WAS_MSG_A101', created_at: '2026-08-30 10:14' },
+        { id: 2, recipient: '+919876543214', recipient_phone: '+919876543214', recipient_name: 'David Chen (Sophia Chen)', channel: 'whatsapp', message: 'Term 1 Mid-Term marksheet published for Sophia Chen.', status: 'delivered', provider_message_id: 'WAS_MSG_A102', created_at: '2026-08-29 15:30' },
+        { id: 3, recipient: '+919876543220', recipient_phone: '+919876543220', recipient_name: 'Thomas Miller (Noah Miller)', channel: 'whatsapp', message: 'Term 1 fee reminder for Noah Miller (Class 10-B).', status: 'delivered', provider_message_id: 'WAS_MSG_A103', created_at: '2026-08-28 09:00' },
+        { id: 4, recipient: '+919876543228', recipient_phone: '+919876543228', recipient_name: 'Elena Garcia (Lucas Garcia)', channel: 'sms', message: 'Parent-Teacher conference scheduled for this Saturday.', status: 'delivered', provider_message_id: 'SMS_MSG_A104', created_at: '2026-08-27 11:20' }
+    ];
 
-    // ── CRUD Methods ──────────────────────────────────────────
+    // ── Persistent Data Stores ────────────────────────────────
+    let students       = getStored('students', initialStudents);
+    let teachers       = getStored('teachers', initialTeachers);
+    let classes        = getStored('classes', initialClasses);
+    let fees           = getStored('fees', initialFees);
+    let announcements  = getStored('announcements', initialAnnouncements);
+    let events         = getStored('events', initialEvents);
+    let messageHistory = getStored('messageHistory', initialMessageHistory);
+    let attendanceMap  = getStored('attendanceMap', {}); // { "YYYY-MM-DD": [ { studentId, present, class, name } ] }
+    let schools        = initialSchools;
+
+    // ── Student CRUD ──────────────────────────────────────────
     const getStudents = () => students;
     const addStudent = (s) => {
         const newId = s.id || (Date.now() % 100000);
@@ -230,6 +239,7 @@ const DemoStore = (function () {
         if (typeof window !== 'undefined') window._saStudents = students;
     };
 
+    // ── Teacher CRUD ──────────────────────────────────────────
     const getTeachers = () => teachers;
     const addTeacher = (t) => {
         const newId = t.id || (Date.now() % 100000);
@@ -250,6 +260,7 @@ const DemoStore = (function () {
         return teacherObj;
     };
 
+    // ── Classes ───────────────────────────────────────────────
     const getClasses = () => classes;
     const addClass = (clsName) => {
         if (clsName && !classes.includes(clsName)) {
@@ -260,6 +271,7 @@ const DemoStore = (function () {
         return classes;
     };
 
+    // ── Announcements & Events ────────────────────────────────
     const getAnnouncements = () => announcements;
     const addAnnouncement = (a) => {
         const newAnn = {
@@ -290,6 +302,164 @@ const DemoStore = (function () {
         events = [newEv, ...events];
         saveStored('events', events);
         return newEv;
+    };
+
+    // ── Attendance Engine ─────────────────────────────────────
+    const getAttendance = (date) => {
+        const d = date || new Date().toISOString().split('T')[0];
+        const saved = attendanceMap[d];
+
+        // Merge saved state with ALL current students so newly added students are present
+        const result = students.map(s => {
+            const match = saved ? saved.find(r => r.studentId == s.id || r.student_id == s.id) : null;
+            return {
+                id: s.id,
+                studentId: s.id,
+                student_id: s.id,
+                name: s.name,
+                class: s.class,
+                date: d,
+                present: match ? Boolean(match.present) : (s.id !== 105 && s.id !== 109),
+                status: match ? (match.present ? 'present' : 'absent') : ((s.id === 105 || s.id === 109) ? 'absent' : 'present')
+            };
+        });
+        return result;
+    };
+
+    const saveAttendance = (date, records) => {
+        const d = date || new Date().toISOString().split('T')[0];
+        attendanceMap[d] = records.map(r => ({
+            studentId: r.studentId,
+            student_id: r.studentId,
+            class: r.class,
+            present: Boolean(r.present)
+        }));
+        saveStored('attendanceMap', attendanceMap);
+
+        // Update overall attendance percentage for each student
+        students = students.map(s => {
+            const rec = records.find(r => r.studentId == s.id);
+            if (rec) {
+                const currentPct = s.attendance || s.attendance_pct || 95;
+                const newPct = rec.present ? Math.min(100, Math.max(90, currentPct + 1)) : Math.max(50, currentPct - 4);
+                return { ...s, attendance: newPct, attendance_pct: newPct };
+            }
+            return s;
+        });
+        saveStored('students', students);
+        if (typeof window !== 'undefined') window._saStudents = students;
+
+        return { success: true, count: records.length, date: d };
+    };
+
+    // ── Messaging & WhatsApp Engine ───────────────────────────
+    const getMessagesHistory = () => messageHistory;
+
+    const sendMessage = (data) => {
+        const phone = data.phone || data.recipientPhone || '+919876543210';
+        const name  = data.recipientName || 'Recipient';
+        const msgId = 'WAS_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6).toUpperCase();
+
+        const logEntry = {
+            id: Date.now(),
+            recipient: phone,
+            recipient_phone: phone,
+            recipient_name: name,
+            channel: data.channel || 'whatsapp',
+            message: data.message || '',
+            status: 'delivered',
+            provider_message_id: msgId,
+            created_at: new Date().toISOString()
+        };
+
+        messageHistory = [logEntry, ...messageHistory];
+        saveStored('messageHistory', messageHistory);
+
+        return {
+            success: true,
+            deliveryConfirmed: true,
+            status: 'delivered',
+            providerMessageId: msgId,
+            messageId: msgId,
+            data: logEntry
+        };
+    };
+
+    const sendBulkMessages = (data) => {
+        const { recipientGroup, classFilter, recipientType, channel, message } = data;
+        let targetStudents = [...students];
+
+        if (classFilter && classFilter !== 'all') {
+            targetStudents = targetStudents.filter(s => s.class === classFilter);
+        }
+
+        const now = new Date().toISOString();
+        const dateStr = new Date().toLocaleDateString();
+        const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
+        const schoolName = user.schoolName || user.school || 'St. Ignatius Academy';
+
+        const newLogs = [];
+
+        if (recipientGroup === 'teachers') {
+            teachers.forEach(t => {
+                const phone = t.phone || '+919876543201';
+                const body = (message || '')
+                    .replace(/{{\s*student_name\s*}}/g, t.name)
+                    .replace(/{{\s*parent_name\s*}}/g, t.name)
+                    .replace(/{{\s*school_name\s*}}/g, schoolName)
+                    .replace(/{{\s*date\s*}}/g, dateStr);
+
+                const msgId = 'WAS_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6).toUpperCase();
+                newLogs.push({
+                    id: Date.now() + Math.floor(Math.random() * 1000),
+                    recipient: phone,
+                    recipient_phone: phone,
+                    recipient_name: t.name + ' (Staff)',
+                    channel: channel || 'whatsapp',
+                    message: body,
+                    status: 'delivered',
+                    provider_message_id: msgId,
+                    created_at: now
+                });
+            });
+        } else {
+            targetStudents.forEach(s => {
+                const isParent = recipientType === 'parent';
+                const phone = isParent ? (s.guardianPhone || s.parentPhone || s.phone) : s.phone;
+                const name  = isParent ? `${s.guardian || s.parentName || 'Parent'} (${s.name})` : s.name;
+
+                const body = (message || '')
+                    .replace(/{{\s*student_name\s*}}/g, s.name)
+                    .replace(/{{\s*parent_name\s*}}/g, s.guardian || s.parentName || 'Parent')
+                    .replace(/{{\s*class\s*}}/g, s.class || '')
+                    .replace(/{{\s*school_name\s*}}/g, schoolName)
+                    .replace(/{{\s*amount_due\s*}}/g, '45,000')
+                    .replace(/{{\s*percentage\s*}}/g, `${s.avgMarks || s.attendance || 95}%`)
+                    .replace(/{{\s*date\s*}}/g, dateStr);
+
+                const msgId = 'WAS_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6).toUpperCase();
+                newLogs.push({
+                    id: Date.now() + Math.floor(Math.random() * 1000),
+                    recipient: phone || '+919876543210',
+                    recipient_phone: phone || '+919876543210',
+                    recipient_name: name,
+                    channel: channel || 'whatsapp',
+                    message: body,
+                    status: 'delivered',
+                    provider_message_id: msgId,
+                    created_at: now
+                });
+            });
+        }
+
+        messageHistory = [...newLogs, ...messageHistory];
+        saveStored('messageHistory', messageHistory);
+
+        return {
+            success: true,
+            totalRecipients: newLogs.length,
+            message: `Dispatched ${newLogs.length} messages via ${channel || 'whatsapp'}`
+        };
     };
 
     // ── Subjects & Exams ──────────────────────────────────────
@@ -338,22 +508,15 @@ const DemoStore = (function () {
     ];
 
     const messageTemplates = [
-        { id: 1, title: 'Fee Due Reminder', channel: 'whatsapp', content: 'Dear Parent, the fee of ₹{amount} for {student_name} is due by {due_date}. Please pay via the SchoolSync parent portal.', category: 'Fee' },
-        { id: 2, title: 'Daily Absence Notification', channel: 'whatsapp', content: 'Dear Parent, your ward {student_name} was marked absent today ({date}). Please contact the school if this was unexpected.', category: 'Attendance' },
-        { id: 3, title: 'Exam Hall Ticket Published', channel: 'sms', content: 'Dear Parent, hall tickets for {exam_name} are now available for download on the student portal.', category: 'Exam' },
-        { id: 4, title: 'School Closed Notice', channel: 'whatsapp', content: 'Notice: School will remain closed tomorrow ({date}) due to {reason}. Online classes will proceed as scheduled.', category: 'Notice' }
-    ];
-
-    const messageHistory = [
-        { id: 1, recipient: '+1 (555) 0102', recipient_name: 'Marcus Rivera', channel: 'whatsapp', content: 'Fee payment receipt for ₹45,000 confirmed for Alex Rivera.', status: 'delivered', created_at: '2026-08-30 10:14' },
-        { id: 2, recipient: '+1 (555) 0104', recipient_name: 'David Chen', channel: 'whatsapp', content: 'Term 1 Mid-Term marksheet published for Sophia Chen.', status: 'delivered', created_at: '2026-08-29 15:30' },
-        { id: 3, recipient: '+1 (555) 0110', recipient_name: 'Thomas Miller', channel: 'whatsapp', content: 'Term 1 fee reminder for Noah Miller (Class 10-B).', status: 'sent', created_at: '2026-08-28 09:00' },
-        { id: 4, recipient: '+1 (555) 0118', recipient_name: 'Elena Garcia', channel: 'sms', content: 'Parent-Teacher conference scheduled for this Saturday.', status: 'delivered', created_at: '2026-08-27 11:20' }
+        { id: 1, name: 'Attendance Absent Alert', category: 'attendance', channel: 'both', content: 'Dear Parent, Your child {{student_name}} was marked absent today ({{date}}) at {{school_name}}. Please contact the school office if unexpected.', variables: ['student_name', 'date', 'school_name'] },
+        { id: 2, name: 'Fee Payment Due Reminder', category: 'fee', channel: 'both', content: 'Dear Parent, This is a reminder that ₹{{amount_due}} is pending for {{student_name}}. Please clear dues at the earliest. Regards, {{school_name}}', variables: ['student_name', 'amount_due', 'school_name'] },
+        { id: 3, name: 'Exam Result Notification', category: 'exam', channel: 'both', content: 'Dear Parent, The exam results for {{student_name}} are published! Score: {{percentage}}. Regards, {{school_name}}', variables: ['student_name', 'percentage', 'school_name'] },
+        { id: 4, name: 'School Closed Notice', category: 'notice', channel: 'both', content: 'Notice: School will remain closed tomorrow ({{date}}). Online classes will proceed as scheduled. {{school_name}}', variables: ['date', 'school_name'] }
     ];
 
     const messagePreferences = [
-        { id: 1, channel: 'whatsapp', enabled: true, autoFeeAlerts: true, autoAttendanceAlerts: true, autoExamAlerts: true },
-        { id: 2, channel: 'sms', enabled: true, fallbackToSMS: true }
+        { id: 1, phone: '+919876543212', whatsapp_enabled: true, sms_enabled: true, updated_at: new Date().toISOString() },
+        { id: 2, phone: '+919876543214', whatsapp_enabled: true, sms_enabled: true, updated_at: new Date().toISOString() }
     ];
 
     const holidays = [
@@ -362,17 +525,6 @@ const DemoStore = (function () {
         { id: 3, name: 'Thanksgiving Break', fromDate: '2026-11-26', toDate: '2026-11-28', description: 'Holiday Break' },
         { id: 4, name: 'Winter Vacation', fromDate: '2026-12-23', toDate: '2027-01-03', description: 'Winter Holidays' }
     ];
-
-    const today = new Date().toISOString().split('T')[0];
-    const attendanceRecords = students.map((s, idx) => ({
-        id: idx + 1,
-        studentId: s.id,
-        studentName: s.name,
-        class: s.class,
-        date: today,
-        present: s.id !== 105 && s.id !== 109,
-        status: (s.id === 105 || s.id === 109) ? 'absent' : 'present'
-    }));
 
     // ── AI Timetable Generator Mock ───────────────────────────
     const generateTimetableGrid = (className = 'Class 10-A') => {
@@ -398,19 +550,11 @@ const DemoStore = (function () {
                 return `👋 **Hello! How can I help you today?**\n\nI am your **Google Gemini AI Assistant**. You can ask me anything, such as:\n\n- 🔬 **Science & Math**: *"Explain the theory of relativity"* or *"Step-by-step calculus integration"*\n- 💻 **Programming & Tech**: *"Write a Python script to sort students"* or *"Debug my JavaScript"*\n- 📝 **Writing & Academic Papers**: *"Prepare a 5th grade model science exam paper"* or *"Draft a PTM welcome speech"*\n- 📊 **School Management**: *"Summarize Term 1 fee collections and attendance rate"*`;
             }
 
-            if (query.includes('fee') || query.includes('revenue') || query.includes('due') || query.includes('finance')) {
-                return `📊 **Fee Collection Insights**:\nTotal Term 1 collection is at **88.4%** (₹184,200 collected out of ₹208,000). There are currently 2 high-priority fee defaulters in Class 10-B and 11-A. Automated WhatsApp reminders have been dispatched.`;
-            }
-
-            if (query.includes('attendance') || query.includes('absent') || query.includes('present')) {
-                return `📈 **Attendance Summary**:\nToday's school-wide attendance is **94.2%** (984 present, 60 absent). Class 10-A achieved the highest attendance at 97.5%.`;
-            }
-
             return `Hello! I am ready to assist you with "${raw}". Let me know if you would like me to provide explanations, question papers, code solutions, or analytics!`;
         }
 
         if (action === 'announcement') {
-            return `📢 **Official Notice**: ${payload.notes || 'Please be advised that scheduled academic activities will proceed as planned. For any queries, reach out to the administrative desk.'}`;
+            return `📢 **Official Notice**: ${payload.notes || 'Please be advised that scheduled academic activities will proceed as planned.'}`;
         }
 
         if (action === 'insights') {
@@ -458,14 +602,19 @@ const DemoStore = (function () {
         addAnnouncement,
         getEvents,
         addEvent,
+        getAttendance,
+        saveAttendance,
+        getMessagesHistory,
+        sendMessage,
+        sendBulkMessages,
         subjects,
         exams,
         academicYears,
-        messageTemplates,
-        messageHistory,
-        messagePreferences,
+        get messageTemplates() { return messageTemplates; },
+        get messageHistory() { return messageHistory; },
+        get messagePreferences() { return messagePreferences; },
         holidays,
-        attendanceRecords,
+        get attendanceRecords() { return getAttendance(); },
         generateTimetableGrid,
         getAiResponse
     };
