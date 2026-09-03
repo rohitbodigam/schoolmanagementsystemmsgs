@@ -326,20 +326,39 @@ async function submitMessageDispatch() {
         if (scope === 'individual') {
             const selectEl = document.getElementById('msgSingleStudentSelect');
             const selectedOpt = selectEl && selectEl.selectedIndex > 0 ? selectEl.options[selectEl.selectedIndex] : null;
-            const recipientName = selectedOpt ? selectedOpt.getAttribute('data-name') : 'Individual Recipient';
+            const studentName = selectedOpt ? selectedOpt.getAttribute('data-name') : 'Student';
+            const parentName  = selectedOpt ? selectedOpt.getAttribute('data-parent') : 'Parent';
+            const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
+            const schoolName = user.schoolName || user.school || 'St. Ignatius Academy';
+            const dateStr = new Date().toLocaleDateString();
+
+            const personalizedMsg = message
+                .replace(/{{\s*student_name\s*}}/g, studentName)
+                .replace(/{{\s*parent_name\s*}}/g, parentName)
+                .replace(/{{\s*school_name\s*}}/g, schoolName)
+                .replace(/{{\s*amount_due\s*}}/g, '45,000')
+                .replace(/{{\s*date\s*}}/g, dateStr)
+                .replace(/{{\s*attendance_status\s*}}/g, 'Absent');
+
+            const recipientLabel = recipientType === 'parent' ? `${parentName} (${studentName})` : studentName;
 
             const res = await API.messages.send({
                 recipientType,
-                recipientName,
+                recipientName: recipientLabel,
                 phone: singlePhone,
                 channel,
-                message
+                message: personalizedMsg
             });
 
             if (res && res.error) {
                 alert('Dispatch error: ' + res.error);
             } else {
-                Components.showNotification(`Message dispatched successfully via ${channel.toUpperCase()} to ${singlePhone}!`, 'success');
+                const cleanPhone = String(singlePhone).replace(/\D/g, '');
+                if (channel === 'whatsapp') {
+                    // Open WhatsApp Web/Mobile chat directly
+                    window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(personalizedMsg)}`, '_blank');
+                }
+                Components.showNotification(`Message dispatched via ${channel.toUpperCase()} to ${singlePhone}!`, 'success');
                 document.getElementById('msgBodyText').value = '';
                 await switchMessagingTab('history');
             }
@@ -355,7 +374,7 @@ async function submitMessageDispatch() {
             if (res && res.error) {
                 alert('Bulk dispatch error: ' + res.error);
             } else {
-                Components.showNotification(`Bulk campaign enqueued for ${res.data?.totalRecipients || 1} recipients via ${channel.toUpperCase()}!`, 'success');
+                Components.showNotification(`Bulk campaign dispatched for ${res.data?.totalRecipients || 1} recipients via ${channel.toUpperCase()}!`, 'success');
                 document.getElementById('msgBodyText').value = '';
                 await switchMessagingTab('history');
             }
@@ -392,10 +411,11 @@ function renderHistoryTab() {
                         <th>Status</th>
                         <th>Provider Msg ID</th>
                         <th>Timestamp</th>
+                        <th>Action</th>
                     </tr>
                 </thead>
                 <tbody>
-                    ${_msgHistory.length === 0 ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted)">No message logs found yet. Send a message to get started.</td></tr>` :
+                    ${_msgHistory.length === 0 ? `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-muted)">No message logs found yet. Send a message to get started.</td></tr>` :
                     _msgHistory.map(m => `
                     <tr>
                         <td>
@@ -403,7 +423,7 @@ function renderHistoryTab() {
                         </td>
                         <td><strong>${m.recipient_name || m.recipient_type}</strong></td>
                         <td><code style="font-size:12px">${m.recipient_phone}</code></td>
-                        <td style="max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${m.message}">${m.message}</td>
+                        <td style="max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${m.message}">${m.message}</td>
                         <td>
                             ${m.status === 'delivered' ? '<span class="badge badge-success"><i class="bi bi-check-all"></i> Delivered</span>' :
                               m.status === 'sent' ? '<span class="badge badge-info"><i class="bi bi-check"></i> Sent</span>' :
@@ -412,6 +432,15 @@ function renderHistoryTab() {
                         </td>
                         <td><small style="font-family:monospace;color:var(--text-muted)">${m.provider_message_id || '-'}</small></td>
                         <td style="font-size:12px">${new Date(m.created_at).toLocaleString()}</td>
+                        <td>
+                            ${m.channel === 'whatsapp' ? `
+                            <a href="https://api.whatsapp.com/send?phone=${String(m.recipient_phone).replace(/\D/g, '')}&text=${encodeURIComponent(m.message)}" target="_blank" class="btn btn-sm btn-outline-success" style="font-size:11px;padding:3px 8px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;white-space:nowrap">
+                                <i class="bi bi-whatsapp"></i> Chat / Open
+                            </a>` : `
+                            <a href="sms:${String(m.recipient_phone).replace(/\D/g, '')}?body=${encodeURIComponent(m.message)}" class="btn btn-sm btn-outline-primary" style="font-size:11px;padding:3px 8px;text-decoration:none;white-space:nowrap">
+                                <i class="bi bi-chat-left-text"></i> SMS
+                            </a>`}
+                        </td>
                     </tr>`).join('')}
                 </tbody>
             </table>

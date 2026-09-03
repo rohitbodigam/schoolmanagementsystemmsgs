@@ -80,8 +80,6 @@ async function renderAttendancePage() {
                 </button>
             </div>
         </div>
-            </div>
-        </div>
         <div class="card-body">
             <!-- Loading state -->
             <div id="attendanceLoading" style="text-align:center;padding:40px;display:none">
@@ -179,14 +177,14 @@ async function fetchAttendanceForDate(date) {
 
         // ── Merge: all students + any existing attendance ─────
         const merged = _allStudents.map(s => {
-            const existing = apiRecords.find(r => r.studentId === s.id || r.student_id === s.id);
+            const existing = apiRecords.find(r => String(r.studentId) === String(s.id) || String(r.student_id) === String(s.id));
             return {
                 studentId: s.id,
                 name:      s.name,
                 class:     s.class || '',
-                // If no record yet for this date → default to absent (safe default)
-                present:   existing ? Boolean(existing.present) : false,
-                isNew:     !existing   // flag to know if it was pre-existing in DB
+                // Default to present (true) unless explicitly marked absent
+                present:   existing !== undefined ? Boolean(existing.present) : true,
+                isNew:     !existing
             };
         });
 
@@ -202,7 +200,7 @@ async function fetchAttendanceForDate(date) {
                 grid.innerHTML = merged.map(r => `
                 <div class="attendance-student ${r.present ? 'present' : 'absent'}"
                      data-id="${r.studentId}" data-class="${r.class}"
-                     onclick="toggleStudentAttendance(this, ${r.studentId})">
+                     onclick="toggleStudentAttendance(this, '${r.studentId}')">
                     <div>
                         <div class="student-name">${r.name}</div>
                         <div style="font-size:11px;color:var(--text-muted)">${r.class}</div>
@@ -265,6 +263,38 @@ function toggleStudentAttendance(element, studentId) {
 
     _updateAttendanceStats();
     _updatePieChart();
+    _renderAttendanceTable();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   DIRECT WHATSAPP ABSENT ALERT SENDER
+══════════════════════════════════════════════════════════════ */
+function sendDirectAbsentWhatsApp(studentId) {
+    const students = _allStudents.length > 0 ? _allStudents : (typeof getMyStudents === 'function' ? getMyStudents() : []);
+    const student = students.find(s => String(s.id) === String(studentId));
+    if (!student) return;
+
+    const phone = student.guardianPhone || student.parentPhone || student.phone || '+919876543210';
+    const cleanPhone = String(phone).replace(/\D/g, '');
+    const user = JSON.parse(localStorage.getItem('schoolsync_user') || '{}');
+    const schoolName = user.schoolName || user.school || 'St. Ignatius Academy';
+    const dateStr = _selectedDate || new Date().toLocaleDateString();
+
+    const parentName = student.guardian || student.parentName || 'Parent';
+    const msg = `Dear ${parentName}, Your child ${student.name} (Class ${student.class || '10-A'}) was marked ABSENT today (${dateStr}) at ${schoolName}. Please contact the school office if this was unexpected.`;
+
+    // 1. Record in message history
+    API.messages.send({
+        recipientType: 'parent',
+        recipientName: `${parentName} (${student.name})`,
+        phone: phone,
+        channel: 'whatsapp',
+        message: msg
+    });
+
+    // 2. Open WhatsApp Web / App directly in a new window / tab
+    window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`, '_blank');
+    Components.showNotification(`WhatsApp alert opened for ${student.name} (${phone})!`, 'success');
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -457,9 +487,15 @@ function _renderAttendanceTable() {
         <td><span class="badge badge-primary">${r.class}</span></td>
         <td>${Components.statusBadge(r.present ? 'present' : 'absent')}</td>
         <td>
-            <button class="btn btn-sm btn-outline" onclick="showAttendanceHistory(${r.studentId})">
-                <i class="bi bi-clock-history"></i> Log
-            </button>
+            <div style="display:flex;gap:6px;align-items:center">
+                <button class="btn btn-sm btn-outline" onclick="showAttendanceHistory('${r.studentId}')" title="Log">
+                    <i class="bi bi-clock-history"></i> Log
+                </button>
+                ${!r.present ? `
+                <button class="btn btn-sm btn-outline" onclick="sendDirectAbsentWhatsApp('${r.studentId}')" title="Send WhatsApp absence alert to parent" style="border-color:#25D366;color:#15803d;background:#f0fdf4">
+                    <i class="bi bi-whatsapp" style="color:#25D366"></i> Alert Parent
+                </button>` : ''}
+            </div>
         </td>
     </tr>`).join('');
 }
