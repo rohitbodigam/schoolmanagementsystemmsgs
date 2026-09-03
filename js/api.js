@@ -229,10 +229,21 @@ const API = (function () {
         }
         if (path === '/messages/bulk' || path === '/messages/send-bulk') {
             const res = DemoStore.sendBulkMessages(body || {});
+            // Trigger live WASender background delivery if token is saved
+            const token = (localStorage.getItem('schoolsync_wasender_token') || '').trim();
+            if (token && res && Array.isArray(res.data)) {
+                res.data.forEach(item => {
+                    sendDirectWASenderMessage(item.recipient_phone, item.message);
+                });
+            }
             return { data: res, ...res, status: 200 };
         }
         if (path === '/messages/send' || path.startsWith('/messages')) {
             const res = DemoStore.sendMessage(body || {});
+            const token = (localStorage.getItem('schoolsync_wasender_token') || '').trim();
+            if (token && body?.phone) {
+                sendDirectWASenderMessage(body.phone, body.message);
+            }
             return { data: res, ...res, status: 200 };
         }
 
@@ -565,6 +576,35 @@ const API = (function () {
         resetPassword: (id, newPassword) => put(`/users/${id}/reset-password`, { newPassword }),
         deleteBySchool:(schoolId) => del(`/users/school/${schoolId}`)
     };
+
+    async function sendDirectWASenderMessage(phone, message) {
+        const token = (localStorage.getItem('schoolsync_wasender_token') || localStorage.getItem('wasender_token') || '').trim();
+        if (!token) return null;
+
+        let digits = String(phone || '').replace(/\D/g, '');
+        if (digits.length === 10) digits = '91' + digits;
+
+        try {
+            const cleanToken = token.replace(/^Bearer\s+/i, '');
+            const res = await fetch('https://www.wasenderapi.com/api/send-message', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'Authorization': `Bearer ${cleanToken}`
+                },
+                body: JSON.stringify({
+                    to: digits,
+                    text: message
+                })
+            });
+            const data = await res.json();
+            return data;
+        } catch (e) {
+            console.warn('[WASender Direct API] Failed:', e);
+            return null;
+        }
+    }
 
     const GEMINI_DIRECT_KEY = 'AIzaSyCJbFL0GhT-9p08ZzC9ITuqSOvh2lXeqkk';
 
