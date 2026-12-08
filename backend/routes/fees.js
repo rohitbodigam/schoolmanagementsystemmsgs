@@ -11,7 +11,7 @@
  */
 const express = require('express');
 const router = express.Router();
-const supabase = require('../lib/supabase');
+const DataProvider = require('../lib/data-provider');
 const { requireRole } = require('../middleware/auth');
 const { resolveStudent, authorizeStudentAccess } = require('../lib/auth-helpers');
 
@@ -31,7 +31,7 @@ function sanitizeDate(rawDate) {
  */
 function computeFeeRecord(f) {
     if (!f) return null;
-    const total = Number(f.total_fee) || 0;
+    const total = Number(f.total_fee) || Number(f.totalFee) || 0;
     const paid  = Number(f.paid) || 0;
     const due   = Math.max(0, total - paid);
 
@@ -46,22 +46,21 @@ function computeFeeRecord(f) {
         status = 'unpaid';
     }
 
-    // Resolve student name and class reliably from Joined Student record or fallback
-    let studentName = 'Unlinked Student (ID: ' + (f.student_id || 'N/A') + ')';
+    let studentName = 'Unlinked Student (ID: ' + (f.student_id || f.studentId || 'N/A') + ')';
     if (f.students) {
         studentName = f.students.status === 'inactive'
             ? `${f.students.name} (Archived)`
             : f.students.name;
-    } else if (f.student_name) {
-        studentName = f.student_name;
+    } else if (f.student_name || f.studentName || f.name) {
+        studentName = f.student_name || f.studentName || f.name;
     }
 
     const studentClass = f.students?.class || f.class || '-';
 
     return {
         id: f.id,
-        studentId: f.student_id,
-        student_id: f.student_id,
+        studentId: f.student_id || f.studentId,
+        student_id: f.student_id || f.studentId,
         name: studentName,
         student_name: studentName,
         studentName: studentName,
@@ -88,14 +87,7 @@ router.get('/me', async (req, res) => {
         const student = await resolveStudent(req);
         if (!student) return res.json([]);
 
-        const { data, error } = await supabase
-            .from('fees')
-            .select('*, students(id, name, class, status)')
-            .eq('school_id', req.user.schoolId)
-            .eq('student_id', student.id)
-            .order('created_at', { ascending: false });
-
-        if (error) throw error;
+        const data = await DataProvider.fees.getForStudent(req.user.schoolId, student.id);
         res.json((data || []).map(computeFeeRecord));
     } catch (err) {
         console.error('[Fees] GET /me error:', err);
@@ -104,7 +96,7 @@ router.get('/me', async (req, res) => {
 });
 
 /**
- * GET /api/fees — List fees for school (students table is single source of truth)
+ * GET /api/fees — List fees for school
  */
 router.get('/', async (req, res) => {
     try {
@@ -119,84 +111,14 @@ router.get('/', async (req, res) => {
             const student = await resolveStudent(req);
             if (!student) return res.json([]);
 
-            const { data, error } = await supabase
-                .from('fees')
-                .select('*, students(id, name, class, status)')
-                .eq('school_id', schoolId)
-                .eq('student_id', student.id);
-
-            if (error) throw error;
+            const data = await DataProvider.fees.getForStudent(schoolId, student.id);
             return res.json((data || []).map(computeFeeRecord));
         }
 
-        // 1. Query active students for school (students table is the master source of truth)
-        let studQuery = supabase
-            .from('students')
-            .select('id, name, class, admission_no, status, school_id')
-            .neq('status', 'inactive');
-
-        if (req.user.app_role !== 'superadmin') {
-            studQuery = studQuery.eq('school_id', schoolId);
-        }
-        if (req.query.studentId) {
-            studQuery = studQuery.eq('id', req.query.studentId);
-        }
-        if (req.query.class) {
-            studQuery = studQuery.eq('class', req.query.class);
-        }
-
-        const { data: allStudents, error: studErr } = await studQuery.order('name');
-        if (studErr) throw studErr;
-
-        // 2. Query fee records for school
-        let feeQuery = supabase
-            .from('fees')
-            .select('*, students(id, name, class, status)')
-            .order('created_at', { ascending: false });
-
-        if (req.user.app_role !== 'superadmin') {
-            feeQuery = feeQuery.eq('school_id', schoolId);
-        }
-        if (req.query.studentId) {
-            feeQuery = feeQuery.eq('student_id', req.query.studentId);
-        }
-
-        const { data: feeRecords, error: feeErr } = await feeQuery;
-        if (feeErr) throw feeErr;
-
-        // 3. Map existing fee records by student_id
-        const feeMap = new Map();
-        (feeRecords || []).forEach(f => {
-            if (!feeMap.has(f.student_id)) {
-                feeMap.set(f.student_id, computeFeeRecord(f));
-            }
-        });
-
-        // 4. Combine all active students with their fee records
-        const result = (allStudents || []).map(s => {
-            if (feeMap.has(s.id)) {
-                return feeMap.get(s.id);
-            }
-            // Active student without a fee record yet
-            return {
-                id: null,
-                studentId: s.id,
-                student_id: s.id,
-                name: s.name,
-                student_name: s.name,
-                studentName: s.name,
-                class: s.class || '-',
-                admissionNo: s.admission_no || '-',
-                totalFee: 0,
-                total_fee: 0,
-                paid: 0,
-                due: 0,
-                status: 'no_record',
-                date: null,
-                receipt: null,
-                remarks: 'No Fee Record'
-            };
-        });
+        const result = await DataProvider.fees.list(schoolId, {
+            studentId: req.query.studentId,
+            class: req.query.class
+        }, req.user.app_role === 'superadmin');
 
         res.json(result);
     } catch (err) {
@@ -216,184 +138,56 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
         if (!schoolId) return res.status(400).json({ error: 'School context required' });
         if (!studentId) return res.status(400).json({ error: 'studentId is required' });
 
-        // Verify student exists and belongs to this school
-        const { data: student, error: sErr } = await supabase
-            .from('students')
-            .select('id, name, class, school_id')
-            .eq('id', studentId)
-            .eq('school_id', schoolId)
-            .single();
-
-        if (sErr || !student) {
-            return res.status(400).json({ error: 'Selected student does not exist or belong to this school' });
-        }
-
-        const total = Number(totalFee) || 0;
-        const pd    = Number(paid) || 0;
-        const computedStatus = (total > 0 && pd >= total) ? 'paid' : (pd > 0 ? 'partial' : 'unpaid');
-
-        // Fetch current active academic year ID if available
-        let academicYearId = req.body.academicYearId || null;
-        if (!academicYearId) {
-            const { data: currentAy } = await supabase
-                .from('academic_years')
-                .select('id')
-                .eq('school_id', schoolId)
-                .eq('is_current', true)
-                .maybeSingle();
-            if (currentAy) academicYearId = currentAy.id;
-        }
-
-        // Note: 'due' is a generated column in DB — do NOT insert or update 'due'!
-        const payload = {
-            school_id: schoolId,
-            student_id: studentId,
-            student_name: student.name,
-            class: cls || student.class || null,
-            total_fee: total,
-            paid: pd,
-            status: computedStatus,
+        const data = await DataProvider.fees.createOrUpdate(schoolId, {
+            id: req.body.id,
+            studentId,
+            studentName,
+            class: cls,
+            totalFee,
+            paid,
+            status,
             date: sanitizeDate(date),
-            receipt: receipt || null
-        };
-        if (academicYearId) payload.academic_year_id = academicYearId;
+            receipt,
+            academicYearId: req.body.academicYearId
+        });
 
-        let result;
-        if (req.body.id) {
-            result = await supabase
-                .from('fees')
-                .update(payload)
-                .eq('id', req.body.id)
-                .eq('school_id', schoolId)
-                .select('*, students(id, name, class, status)')
-                .single();
-        } else {
-            result = await supabase
-                .from('fees')
-                .insert(payload)
-                .select('*, students(id, name, class, status)')
-                .single();
-        }
-
-        if (result.error) throw result.error;
-        res.status(201).json(computeFeeRecord(result.data));
+        res.status(201).json(computeFeeRecord(data));
     } catch (err) {
         console.error('[Fees] Create error:', err);
         res.status(500).json({ error: 'Failed to save fee record: ' + err.message });
     }
-})/**
+});
+
+/**
  * Shared helper to record fee payment
  */
 async function handleRecordPayment(schoolId, isSuperadmin, feeId, studentIdInput, amount, paymentMethod, date, receipt, remarks, res) {
-    const payAmount = Number(amount) || 0;
-    if (payAmount <= 0) {
-        return res.status(400).json({ error: 'Payment amount must be greater than zero' });
-    }
-
-    let fee = null;
-    if (feeId && String(feeId) !== 'null' && String(feeId) !== 'undefined') {
-        let feeQuery = supabase.from('fees').select('*, students(id, name, class, status)').eq('id', feeId);
-        if (!isSuperadmin) feeQuery = feeQuery.eq('school_id', schoolId);
-        const { data: fData } = await feeQuery.maybeSingle();
-        fee = fData;
-    }
-
-    if (!fee) {
-        const targetStudentId = studentIdInput || feeId;
-        let studQuery = supabase.from('students').select('id, name, class, school_id').eq('id', targetStudentId);
-        if (!isSuperadmin) studQuery = studQuery.eq('school_id', schoolId);
-        const { data: student } = await studQuery.maybeSingle();
-
-        if (!student) {
-            return res.status(404).json({ error: 'Student or Fee record not found' });
+    try {
+        const payAmount = Number(amount) || 0;
+        if (payAmount <= 0) {
+            return res.status(400).json({ error: 'Payment amount must be greater than zero' });
         }
 
-        // Check if student already has a fee record
-        const { data: existingFee } = await supabase
-            .from('fees')
-            .select('*, students(id, name, class, status)')
-            .eq('school_id', student.school_id || schoolId)
-            .eq('student_id', student.id)
-            .maybeSingle();
+        const result = await DataProvider.fees.recordPayment(schoolId, {
+            feeId,
+            studentId: studentIdInput,
+            amount: payAmount,
+            paymentMethod: paymentMethod || 'Cash',
+            date: sanitizeDate(date),
+            receipt,
+            remarks
+        }, isSuperadmin);
 
-        if (existingFee) {
-            fee = existingFee;
-        } else {
-            const { data: createdFee, error: cErr } = await supabase
-                .from('fees')
-                .insert({
-                    school_id: student.school_id || schoolId,
-                    student_id: student.id,
-                    student_name: student.name,
-                    class: student.class || null,
-                    total_fee: payAmount,
-                    paid: 0,
-                    status: 'unpaid',
-                    date: sanitizeDate(date)
-                })
-                .select('*, students(id, name, class, status)')
-                .single();
-
-            if (cErr || !createdFee) {
-                return res.status(500).json({ error: 'Failed to create fee record for student' });
-            }
-            fee = createdFee;
-        }
-    }
-
-    const currentPaid = Number(fee.paid) || 0;
-    const totalFee    = Number(fee.total_fee) || 0;
-    const currentDue   = Math.max(0, totalFee - currentPaid);
-
-    if (totalFee > 0 && currentPaid > 0 && payAmount > currentDue) {
-        return res.status(400).json({
-            error: `Payment amount (₹${payAmount.toLocaleString('en-IN')}) exceeds balance due (₹${currentDue.toLocaleString('en-IN')}). Overpayment is not allowed.`
+        return res.json({
+            success: true,
+            record: computeFeeRecord(result.record),
+            payment: result.payment
         });
+    } catch (err) {
+        console.error('[Fees] Payment handling error:', err);
+        const status = err.status || 500;
+        return res.status(status).json({ error: err.message });
     }
-
-    const newPaid   = currentPaid + payAmount;
-    const newTotal  = Math.max(totalFee, newPaid);
-    const newStatus = (newTotal > 0 && newPaid >= newTotal) ? 'paid' : 'partial';
-
-    // 2. Insert transaction into fee_payments table
-    const { data: paymentRecord, error: payErr } = await supabase
-        .from('fee_payments')
-        .insert({
-            school_id:      fee.school_id,
-            student_id:     fee.student_id,
-            fee_id:         fee.id,
-            amount:         payAmount,
-            payment_method: paymentMethod || 'Cash',
-            date:           sanitizeDate(date),
-            receipt:        receipt || `REC-${Date.now().toString().slice(-6)}`,
-            remarks:        remarks || null
-        })
-        .select()
-        .single();
-
-    if (payErr) throw payErr;
-
-    // 3. Update fees table paid & status
-    const { data: updatedFee, error: updateErr } = await supabase
-        .from('fees')
-        .update({
-            total_fee: newTotal,
-            paid:      newPaid,
-            status:    newStatus
-        })
-        .eq('id', fee.id)
-        .select('*, students(id, name, class, status)')
-        .single();
-
-    if (updateErr) throw updateErr;
-
-    console.info(`[Fees] Payment of ₹${payAmount} recorded for Fee ID ${fee.id} (Student ID ${fee.student_id}). New Paid: ₹${newPaid}, Status: ${newStatus}`);
-
-    return res.json({
-        success: true,
-        record:  computeFeeRecord(updatedFee),
-        payment: paymentRecord
-    });
 }
 
 /**
@@ -428,11 +222,7 @@ router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) =>
         if (date !== undefined)     updates.date      = date;
         if (receipt !== undefined)  updates.receipt   = receipt;
 
-        let q = supabase.from('fees').update(updates).eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') q = q.eq('school_id', schoolId);
-
-        const { data, error } = await q.select('*, students(id, name, class, status)').single();
-        if (error) throw error;
+        const data = await DataProvider.fees.update(schoolId, req.params.id, updates, req.user.app_role === 'superadmin');
         res.json(computeFeeRecord(data));
     } catch (err) {
         console.error('[Fees] Update error:', err);
@@ -447,26 +237,19 @@ router.get('/payments', async (req, res) => {
     try {
         const schoolId = req.user.schoolId;
 
-        let query = supabase
-            .from('fee_payments')
-            .select('*, students(id, name, class)')
-            .order('created_at', { ascending: false });
+        let payments = await DataProvider.fees.listPayments(schoolId, req.user.app_role === 'superadmin');
 
         if (req.user.app_role === 'student') {
             const student = await resolveStudent(req);
             if (!student) return res.json([]);
-            query = query.eq('school_id', schoolId).eq('student_id', student.id);
-        } else if (req.user.app_role !== 'superadmin') {
-            query = query.eq('school_id', schoolId);
+            payments = payments.filter(p => String(p.student_id) === String(student.id));
         }
 
-        const { data, error } = await query;
-        if (error) throw error;
-        res.json((data || []).map(p => ({
+        res.json((payments || []).map(p => ({
             id: p.id,
             studentId: p.student_id,
-            studentName: p.students?.name || 'Student ID: ' + p.student_id,
-            class: p.students?.class || '',
+            studentName: p.students?.name || p.student_name || 'Student ID: ' + p.student_id,
+            class: p.students?.class || p.class || '',
             feeId: p.fee_id,
             amount: Number(p.amount),
             paymentMethod: p.payment_method,
@@ -491,19 +274,14 @@ router.get('/payments/student/:studentId', async (req, res) => {
         }
 
         const schoolId = req.user.schoolId;
-        const { data, error } = await supabase
-            .from('fee_payments')
-            .select('*, students(id, name, class)')
-            .eq('school_id', schoolId)
-            .eq('student_id', req.params.studentId)
-            .order('created_at', { ascending: false });
+        const payments = await DataProvider.fees.listPayments(schoolId, req.user.app_role === 'superadmin');
+        const studentPayments = payments.filter(p => String(p.student_id) === String(req.params.studentId));
 
-        if (error) throw error;
-        res.json((data || []).map(p => ({
+        res.json((studentPayments || []).map(p => ({
             id: p.id,
             studentId: p.student_id,
-            studentName: p.students?.name || 'Student ID: ' + p.student_id,
-            class: p.students?.class || '',
+            studentName: p.students?.name || p.student_name || 'Student ID: ' + p.student_id,
+            class: p.students?.class || p.class || '',
             feeId: p.fee_id,
             amount: Number(p.amount),
             paymentMethod: p.payment_method,

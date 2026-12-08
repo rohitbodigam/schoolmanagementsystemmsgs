@@ -1,14 +1,12 @@
 /**
- * SUBJECT ROUTES - subject and class-subject mapping management
+ * ============================================================
+ * SUBJECT ROUTES — Subject and Class-Subject Mapping Management
+ * ============================================================
  */
 const express = require('express');
 const router = express.Router();
-const supabase = require('../lib/supabase');
+const DataProvider = require('../lib/data-provider');
 const { requireRole } = require('../middleware/auth');
-
-function schoolScoped(query, req) {
-    return req.user.app_role === 'superadmin' ? query : query.eq('school_id', req.user.schoolId);
-}
 
 const defaultSubjects = [
     { id: 1, name: 'Mathematics', code: 'MATH', type: 'Core' },
@@ -20,37 +18,21 @@ const defaultSubjects = [
 
 router.get('/', async (req, res) => {
     try {
-        const { data, error } = await schoolScoped(
-            supabase.from('subjects').select('*').order('name'),
-            req
-        );
+        const schoolId = req.user.schoolId;
+        const subjects = await DataProvider.subjects.list(schoolId, req.user.app_role === 'superadmin');
 
-        if (error || !data || data.length === 0) return res.json(defaultSubjects);
-        res.json(data.map(s => ({
-            id: s.id,
-            name: s.name,
-            code: s.code || s.name.slice(0,4).toUpperCase(),
-            type: s.type || 'Core'
-        })));
+        if (!subjects || subjects.length === 0) return res.json(defaultSubjects);
+        res.json(subjects);
     } catch (err) {
-        console.warn('[Subjects] DB fallback used:', err.message);
+        console.warn('[Subjects] Fallback used:', err.message);
         res.json(defaultSubjects);
     }
 });
 
 router.get('/class-mapping', async (req, res) => {
     try {
-        const { data, error } = await schoolScoped(
-            supabase.from('class_subjects').select('*'),
-            req
-        );
-
-        if (error) throw error;
-        const mapping = {};
-        (data || []).forEach(row => {
-            if (!mapping[row.class]) mapping[row.class] = [];
-            mapping[row.class].push(row.subject_name);
-        });
+        const schoolId = req.user.schoolId;
+        const mapping = await DataProvider.subjects.getClassMapping(schoolId, req.user.app_role === 'superadmin');
         res.json(mapping);
     } catch (err) {
         console.error('[Subjects] Mapping error:', err);
@@ -60,7 +42,6 @@ router.get('/class-mapping', async (req, res) => {
 
 router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        // school_id is ALWAYS from JWT for non-superadmin roles
         const schoolId = req.user.app_role === 'superadmin'
             ? (req.body.schoolId || req.user.schoolId)
             : req.user.schoolId;
@@ -73,24 +54,11 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
             return res.status(400).json({ error: 'Subject name is required' });
         }
 
-        const { data: subject, error } = await supabase
-            .from('subjects')
-            .insert({ school_id: schoolId, name, code: code || null, type: type || 'Core' })
-            .select()
-            .single();
-
-        if (error) throw error;
-
-        if (assignedClasses.length > 0) {
-            const mappings = assignedClasses.map(cls => ({
-                school_id: schoolId,
-                class: cls,
-                subject_id: subject.id,
-                subject_name: subject.name
-            }));
-            const { error: mapErr } = await supabase.from('class_subjects').insert(mappings);
-            if (mapErr) throw mapErr;
-        }
+        const subject = await DataProvider.subjects.create(
+            schoolId,
+            { name, code: code || null, type: type || 'Core' },
+            assignedClasses
+        );
 
         res.status(201).json(subject);
     } catch (err) {
@@ -101,34 +69,20 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
 
 router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        // school_id is ALWAYS from JWT for non-superadmin roles
         const schoolId = req.user.app_role === 'superadmin'
             ? (req.body.schoolId || req.user.schoolId)
             : req.user.schoolId;
         const { assignedClasses, ...updates } = req.body;
-        // Never update school_id via PUT
         delete updates.schoolId;
         delete updates.school_id;
 
-        let updateQuery = supabase.from('subjects').update(updates).eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') updateQuery = updateQuery.eq('school_id', schoolId);
-
-        const { data: subject, error } = await updateQuery.select().single();
-        if (error) throw error;
-
-        if (Array.isArray(assignedClasses)) {
-            await supabase.from('class_subjects').delete().eq('subject_id', req.params.id).eq('school_id', schoolId);
-            if (assignedClasses.length > 0) {
-                const mappings = assignedClasses.map(cls => ({
-                    school_id: schoolId,
-                    class: cls,
-                    subject_id: subject.id,
-                    subject_name: subject.name
-                }));
-                const { error: mapErr } = await supabase.from('class_subjects').insert(mappings);
-                if (mapErr) throw mapErr;
-            }
-        }
+        const subject = await DataProvider.subjects.update(
+            schoolId,
+            req.params.id,
+            updates,
+            assignedClasses,
+            req.user.app_role === 'superadmin'
+        );
 
         res.json(subject);
     } catch (err) {
@@ -139,11 +93,8 @@ router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) =>
 
 router.delete('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        let query = supabase.from('subjects').delete().eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', req.user.schoolId);
-
-        const { error } = await query;
-        if (error) throw error;
+        const schoolId = req.user.schoolId;
+        await DataProvider.subjects.delete(schoolId, req.params.id, req.user.app_role === 'superadmin');
         res.json({ success: true });
     } catch (err) {
         console.error('[Subjects] Delete error:', err);

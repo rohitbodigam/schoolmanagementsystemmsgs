@@ -10,7 +10,22 @@
 
 const fs = require('fs');
 const path = require('path');
-const { google } = require('googleapis');
+const dns = require('dns');
+
+// Prioritize IPv4 DNS resolution on Windows to avoid IPv6 connection timeouts
+try {
+    if (typeof dns.setDefaultResultOrder === 'function') {
+        dns.setDefaultResultOrder('ipv4first');
+    }
+} catch (e) {}
+
+let _google = null;
+function getGoogle() {
+    if (!_google) {
+        _google = require('googleapis').google;
+    }
+    return _google;
+}
 
 // In-memory write queues per spreadsheet to prevent race conditions & overwrites
 const writeQueues = new Map();
@@ -44,9 +59,33 @@ function serializeWrite(spreadsheetId, taskFn) {
 }
 
 /**
+ * Returns true if Google Sheets credentials have been configured.
+ */
+function isConfigured() {
+    const keyPath = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH || process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    if (keyPath) {
+        const resolvedPath = path.isAbsolute(keyPath) ? keyPath : path.resolve(__dirname, '..', keyPath);
+        if (fs.existsSync(resolvedPath)) return true;
+    }
+    if (process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
+        try {
+            JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+            return true;
+        } catch (e) {}
+    }
+    if (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL && process.env.GOOGLE_PRIVATE_KEY) {
+        return true;
+    }
+    return false;
+}
+
+/**
  * Resolve Google Auth client from environment variables.
  */
 function getGoogleAuth() {
+    if (!isConfigured()) return null;
+
+    const google = getGoogle();
     const scopes = ['https://www.googleapis.com/auth/spreadsheets'];
 
     // 1. Service account JSON file path
@@ -102,15 +141,9 @@ function getSheetsApi() {
         return null;
     }
 
+    const google = getGoogle();
     cachedSheetsApi = google.sheets({ version: 'v4', auth });
     return cachedSheetsApi;
-}
-
-/**
- * Returns true if Google Sheets credentials have been configured.
- */
-function isConfigured() {
-    return getGoogleAuth() !== null;
 }
 
 /**
@@ -161,7 +194,7 @@ const SheetsClient = {
         return await callWithRetry(async () => {
             const res = await sheets.spreadsheets.get({
                 spreadsheetId,
-                fields: 'sheets.properties'
+                fields: 'properties.title,sheets.properties'
             });
             return res.data;
         });

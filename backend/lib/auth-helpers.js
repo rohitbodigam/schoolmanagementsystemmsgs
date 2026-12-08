@@ -4,6 +4,7 @@
  * ============================================================
  */
 const supabase = require('./supabase');
+const DataProvider = require('./data-provider');
 
 /**
  * Get school_id from req.user
@@ -25,6 +26,28 @@ async function resolveStudent(req) {
     const schoolId = Number(req.user.schoolId);
     const userId   = String(req.user.userId || '').trim();  // phone or user_id string
     const normPhone = userId.replace(/\D/g, '');
+
+    // For Pilot Schools, resolve student from DataProvider (Google Sheets)
+    if (DataProvider.isPilotSchool(schoolId)) {
+        if (normPhone || userId) {
+            const byPhone = await DataProvider.students.findByPhone(schoolId, normPhone || userId);
+            if (byPhone) {
+                req.resolvedStudent = byPhone;
+                return byPhone;
+            }
+        }
+        // Fallback by name
+        if (req.user.name) {
+            const allStudents = await DataProvider.students.list(schoolId);
+            const byName = allStudents.find(s => s.name && s.name.toLowerCase() === req.user.name.toLowerCase());
+            if (byName) {
+                req.resolvedStudent = byName;
+                return byName;
+            }
+        }
+        console.warn(`[AuthHelpers] Could not resolve student for pilot school_id=${schoolId}, user_id='${userId}'`);
+        return null;
+    }
 
     // 1. Try matching phone in students table (phone = normPhone or phone = userId)
     if (normPhone || userId) {

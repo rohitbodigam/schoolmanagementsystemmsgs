@@ -4,7 +4,7 @@
  * ============================================================
  * Security rules:
  *  - school_id is ALWAYS from req.user.schoolId (JWT), never from body
- *  - DELETE is a soft-delete (status = 'archived')
+ *  - DELETE is a soft-delete (status = 'inactive')
  *  - Creating a teacher auto-creates a login account:
  *      username = t_<sanitized-name>_<school_id>
  *      temp password = returned ONCE to admin, never stored plain
@@ -14,6 +14,7 @@ const express = require('express');
 const router  = express.Router();
 const crypto  = require('crypto');
 const supabase = require('../lib/supabase');
+const DataProvider = require('../lib/data-provider');
 const { requireRole } = require('../middleware/auth');
 
 /* ── helpers ──────────────────────────────────────────────── */
@@ -44,35 +45,22 @@ function generateTempPassword() {
 router.get('/', async (req, res) => {
     try {
         const sid = schoolId(req);
-
-        let query = supabase.from('teachers').select('*').order('name');
-
-        // School isolation
-        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', sid);
-
-        // Exclude inactive (archived) by default
         const includeArchived = req.query.includeArchived === 'true' && req.user.app_role === 'superadmin';
-        if (!includeArchived) query = query.neq('status', 'inactive');
 
-        // Filters
-        if (req.query.subject) query = query.eq('subject', req.query.subject);
-        if (req.query.status && req.query.status !== 'all') query = query.eq('status', req.query.status);
-        if (req.query.search) {
-            query = query.or(`name.ilike.%${req.query.search}%,subject.ilike.%${req.query.search}%,email.ilike.%${req.query.search}%`);
-        }
-
-        const page  = Math.max(1, parseInt(req.query.page)  || 1);
-        const limit = Math.min(200, parseInt(req.query.limit) || 100);
-        query = query.range((page - 1) * limit, page * limit - 1);
-
-        const { data, error } = await query;
-        if (error) throw error;
+        const data = await DataProvider.teachers.list(sid, {
+            subject: req.query.subject,
+            status: req.query.status,
+            search: req.query.search,
+            page: req.query.page,
+            limit: req.query.limit,
+            includeArchived
+        }, req.user.app_role === 'superadmin');
 
         const teachers = (data || []).map(t => ({
             id: t.id, name: t.name, email: t.email,
             subject: t.subject, phone: t.phone, experience: t.experience,
             qualification: t.qualification, status: t.status, avatar: t.avatar,
-            staffType: t.staff_type, department: t.department,
+            staffType: t.staff_type || t.staffType, department: t.department,
             schoolId: t.school_id, userId: t.user_id,
             classes: []
         }));
@@ -86,11 +74,6 @@ router.get('/', async (req, res) => {
 
 /**
  * POST /api/teachers — Create teacher + auto-create login account
- *
- * Body: { name, email, subject, phone, experience, qualification,
- *         staffType, department, avatar }
- *
- * Returns: { teacher, credentials: { username, tempPassword } }
  */
 router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
@@ -114,24 +97,18 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
             .eq('id', sid)
             .single();
 
-        // Create teacher record first
-        const { data: teacher, error: tErr } = await supabase
-            .from('teachers')
-            .insert({
-                school_id: sid, name, email: email || null,
-                subject: subject || null,
-                phone: phone ? String(phone).replace(/\D/g, '') : null,
-                experience: experience || null,
-                qualification: qualification || null,
-                status: 'active',
-                avatar: avatar || null,
-                staff_type: staffType || 'teaching',
-                department: department || null
-            })
-            .select()
-            .single();
-
-        if (tErr) throw tErr;
+        // Create teacher record via DataProvider
+        const teacher = await DataProvider.teachers.create(sid, {
+            name,
+            email: email || null,
+            subject: subject || null,
+            phone: phone ? String(phone).replace(/\D/g, '') : null,
+            experience: experience || null,
+            qualification: qualification || null,
+            staffType: staffType || 'teaching',
+            department: department || null,
+            avatar: avatar || null
+        });
 
         // Generate unique teacher user_id
         let baseUserId = generateTeacherUserId(name, sid);
@@ -150,7 +127,7 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
 
         const tempPassword = generateTempPassword();
 
-        // Create login account
+        // Create login account in Supabase users table
         const { data: userAccount, error: uErr } = await supabase
             .from('users')
             .insert({
@@ -169,16 +146,17 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
 
         if (uErr) {
             // Roll back teacher creation
-            await supabase.from('teachers').delete().eq('id', teacher.id);
+            await DataProvider.teachers.delete(sid, teacher.id, true, req.user.app_role === 'superadmin');
             console.error('[Teachers] User account creation failed, rolled back teacher:', uErr);
             throw uErr;
         }
 
         // Link user_id back to teacher record
-        await supabase
-            .from('teachers')
-            .update({ user_id: userAccount.id })
-            .eq('id', teacher.id);
+        try {
+            await DataProvider.teachers.update(sid, teacher.id, { user_id: userAccount.id }, req.user.app_role === 'superadmin');
+        } catch (e) {
+            // Non-critical
+        }
 
         console.info(`[Teachers] Created teacher "${name}" (ID:${teacher.id}) with login: ${finalUserId}`);
 
@@ -204,6 +182,7 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
  */
 router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
+        const sid = schoolId(req);
         const updates = {};
         const fieldMap = {
             name: 'name', email: 'email', subject: 'subject', phone: 'phone',
@@ -220,14 +199,7 @@ router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) =>
             updates.phone = String(updates.phone).replace(/\D/g, '');
         }
 
-        let query = supabase
-            .from('teachers')
-            .update(updates)
-            .eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', schoolId(req));
-
-        const { data, error } = await query.select().single();
-        if (error) throw error;
+        const data = await DataProvider.teachers.update(sid, req.params.id, updates, req.user.app_role === 'superadmin');
 
         // Sync subject/name in user account if changed
         if ((req.body.subject !== undefined || req.body.name !== undefined) && data?.user_id) {
@@ -250,27 +222,18 @@ router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) =>
  */
 router.delete('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
+        const sid = schoolId(req);
         const hard = req.query.hard === 'true' && req.user.app_role === 'superadmin';
 
+        const data = await DataProvider.teachers.delete(sid, req.params.id, hard, req.user.app_role === 'superadmin');
+
+        if (!data) return res.status(404).json({ error: 'Teacher not found' });
+
         if (hard) {
-            let query = supabase.from('teachers').delete().eq('id', req.params.id);
-            if (req.user.app_role !== 'superadmin') query = query.eq('school_id', schoolId(req));
-            const { error } = await query;
-            if (error) throw error;
             return res.json({ success: true, message: 'Teacher permanently deleted' });
         }
 
-        let query = supabase
-            .from('teachers')
-            .update({ status: 'inactive', updated_at: new Date().toISOString() })
-            .eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', schoolId(req));
-
-        const { data, error } = await query.select('id, name, user_id').single();
-        if (error) throw error;
-        if (!data) return res.status(404).json({ error: 'Teacher not found' });
-
-        // Block their login account
+        // Block their login account in Supabase
         if (data.user_id) {
             await supabase
                 .from('users')
@@ -291,11 +254,10 @@ router.delete('/:id', requireRole('superadmin', 'schooladmin'), async (req, res)
  */
 router.post('/:id/reset-password', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        let teacherQuery = supabase.from('teachers').select('id, name, user_id').eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') teacherQuery = teacherQuery.eq('school_id', schoolId(req));
+        const sid = schoolId(req);
+        const teacher = await DataProvider.teachers.getById(sid, req.params.id, req.user.app_role === 'superadmin');
 
-        const { data: teacher, error: tErr } = await teacherQuery.single();
-        if (tErr || !teacher) return res.status(404).json({ error: 'Teacher not found' });
+        if (!teacher) return res.status(404).json({ error: 'Teacher not found' });
         if (!teacher.user_id) return res.status(400).json({ error: 'Teacher has no login account linked' });
 
         const tempPassword = generateTempPassword();

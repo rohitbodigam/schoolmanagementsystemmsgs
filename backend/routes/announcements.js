@@ -1,9 +1,11 @@
 /**
+ * ============================================================
  * ANNOUNCEMENTS ROUTES
+ * ============================================================
  */
 const express = require('express');
 const router = express.Router();
-const supabase = require('../lib/supabase');
+const DataProvider = require('../lib/data-provider');
 const { requireRole } = require('../middleware/auth');
 
 /**
@@ -11,25 +13,8 @@ const { requireRole } = require('../middleware/auth');
  */
 router.get('/', async (req, res) => {
     try {
-        // school_id is ALWAYS from JWT — never from body
         const schoolId = req.user.schoolId;
-
-        let query = supabase
-            .from('announcements')
-            .select('*')
-            .order('created_at', { ascending: false });
-        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', schoolId);
-
-        const { data, error } = await query;
-
-        if (error) throw error;
-
-        const announcements = (data || []).map(a => ({
-            id: a.id, title: a.title, message: a.message,
-            author: a.author, priority: a.priority,
-            date: a.created_at?.split('T')[0]
-        }));
-
+        const announcements = await DataProvider.announcements.list(schoolId, req.user.app_role === 'superadmin');
         res.json(announcements);
     } catch (err) {
         console.error('[Announcements] Get error:', err);
@@ -42,7 +27,6 @@ router.get('/', async (req, res) => {
  */
 router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        // school_id is ALWAYS from JWT — never from body
         const schoolId = req.user.app_role === 'superadmin'
             ? (req.body.schoolId || req.user.schoolId)
             : req.user.schoolId;
@@ -55,17 +39,13 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
             return res.status(400).json({ error: 'title is required' });
         }
 
-        const { data, error } = await supabase
-            .from('announcements')
-            .insert({
-                school_id: schoolId, title, message,
-                author: author || req.user.name,
-                priority: priority || 'medium'
-            })
-            .select()
-            .single();
+        const data = await DataProvider.announcements.create(schoolId, {
+            title,
+            message,
+            author: author || req.user.name,
+            priority: priority || 'medium'
+        });
 
-        if (error) throw error;
         res.status(201).json(data);
     } catch (err) {
         console.error('[Announcements] Create error:', err);
@@ -78,14 +58,8 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
  */
 router.delete('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        let query = supabase
-            .from('announcements')
-            .delete()
-            .eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', req.user.schoolId);
-
-        const { error } = await query;
-        if (error) throw error;
+        const schoolId = req.user.schoolId;
+        await DataProvider.announcements.delete(schoolId, req.params.id, req.user.app_role === 'superadmin');
         res.json({ success: true });
     } catch (err) {
         console.error('[Announcements] Delete error:', err);

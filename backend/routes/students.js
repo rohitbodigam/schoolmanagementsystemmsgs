@@ -14,8 +14,8 @@ const express = require('express');
 const router  = express.Router();
 const crypto  = require('crypto');
 const supabase = require('../lib/supabase');
+const DataProvider = require('../lib/data-provider');
 const { requireRole } = require('../middleware/auth');
-
 const { resolveStudent, authorizeStudentAccess } = require('../lib/auth-helpers');
 
 function schoolId(req) {
@@ -28,10 +28,10 @@ function formatStudent(s) {
     return {
         id: s.id, name: s.name, email: s.email,
         class: s.class, roll: s.roll, gender: s.gender, phone: s.phone,
-        guardian: s.guardian, guardianPhone: s.guardian_phone,
+        guardian: s.guardian, guardianPhone: s.guardian_phone || s.guardianPhone,
         status: s.status, attendance: Number(s.attendance_pct) || 0,
         avgMarks: Number(s.avg_marks) || 0, dob: s.dob,
-        bloodGroup: s.blood_group, admissionNo: s.admission_no,
+        bloodGroup: s.blood_group || s.bloodGroup, admissionNo: s.admission_no || s.admissionNo,
         address: s.address, avatar: s.avatar,
         schoolId: s.school_id, userId: s.user_id
     };
@@ -81,40 +81,18 @@ router.get('/', async (req, res) => {
             return res.json(student ? [formatStudent(student)] : []);
         }
 
-        let query = supabase
-            .from('students')
-            .select('*')
-            .order('name');
-
-        // School isolation — superadmin can see all
-        if (req.user.app_role !== 'superadmin') {
-            query = query.eq('school_id', sid);
-        }
-
-        // Exclude inactive (archived) unless explicitly requested
-        // superadmin: use includeArchived=true
-        // schooladmin: use includeInactive=true (for the restore UI)
         const wantsInactive =
             (req.query.includeArchived === 'true' && req.user.app_role === 'superadmin') ||
             (req.query.includeInactive === 'true' && ['superadmin', 'schooladmin'].includes(req.user.app_role));
-        if (!wantsInactive) {
-            query = query.neq('status', 'inactive');
-        }
 
-        // Server-side filters
-        if (req.query.class) query = query.eq('class', req.query.class);
-        if (req.query.status && req.query.status !== 'all') query = query.eq('status', req.query.status);
-        if (req.query.search) {
-            query = query.or(`name.ilike.%${req.query.search}%,phone.ilike.%${req.query.search}%,admission_no.ilike.%${req.query.search}%`);
-        }
-
-        // Pagination
-        const page  = Math.max(1, parseInt(req.query.page)  || 1);
-        const limit = Math.min(200, parseInt(req.query.limit) || 100);
-        query = query.range((page - 1) * limit, page * limit - 1);
-
-        const { data, error } = await query;
-        if (error) throw error;
+        const data = await DataProvider.students.list(sid, {
+            class: req.query.class,
+            status: req.query.status,
+            search: req.query.search,
+            page: req.query.page,
+            limit: req.query.limit,
+            includeInactive: wantsInactive
+        }, req.user.app_role === 'superadmin');
 
         const students = (data || []).map(formatStudent);
         res.json(students);
@@ -141,16 +119,9 @@ router.get('/:id', async (req, res) => {
             return res.status(403).json({ error: 'Access denied: You can only view your own student record' });
         }
 
-        let query = supabase
-            .from('students')
-            .select('*')
-            .eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') {
-            query = query.eq('school_id', schoolId(req));
-        }
-
-        const { data, error } = await query.single();
-        if (error || !data) {
+        const sid = schoolId(req);
+        const data = await DataProvider.students.getById(sid, req.params.id, req.user.app_role === 'superadmin');
+        if (!data) {
             return res.status(404).json({ error: 'Student not found' });
         }
         res.json(formatStudent(data));
@@ -160,16 +131,8 @@ router.get('/:id', async (req, res) => {
     }
 });
 
-
 /**
  * POST /api/students — Create a student + auto-create login account
- *
- * Body: { name, phone (REQUIRED — becomes login username), email, class,
- *         roll, gender, guardian, guardianPhone, dob, bloodGroup,
- *         admissionNo, address, avatar }
- *
- * Returns: { student, credentials: { username, tempPassword } }
- * The tempPassword is shown ONCE — never stored in plaintext.
  */
 router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
@@ -193,7 +156,7 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
             });
         }
 
-        // Check if this phone is already a user_id in this school
+        // Check if this phone is already a user_id in this school (Auth user table)
         const { data: existingUser } = await supabase
             .from('users')
             .select('id')
@@ -207,26 +170,22 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
             });
         }
 
-        // Create the student record
-        const { data: student, error: stuErr } = await supabase
-            .from('students')
-            .insert({
-                school_id: sid, name, email: email || null,
-                class: cls || null, roll: roll || null,
-                gender: gender || null, phone: normalizedPhone,
-                guardian: guardian || null,
-                guardian_phone: guardianPhone || null,
-                status: 'active',
-                dob: dob || null,
-                blood_group: bloodGroup || null,
-                admission_no: admissionNo || null,
-                address: address || null,
-                avatar: avatar || null
-            })
-            .select()
-            .single();
-
-        if (stuErr) throw stuErr;
+        // Create the student operational record via DataProvider
+        const student = await DataProvider.students.create(sid, {
+            name,
+            email: email || null,
+            class: cls || null,
+            roll: roll || null,
+            gender: gender || null,
+            phone: normalizedPhone,
+            guardian: guardian || null,
+            guardianPhone: guardianPhone || null,
+            dob: dob || null,
+            bloodGroup: bloodGroup || null,
+            admissionNo: admissionNo || null,
+            address: address || null,
+            avatar: avatar || null
+        });
 
         // Generate temporary password
         const tempPassword = generateTempPassword(normalizedPhone);
@@ -238,7 +197,7 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
             .eq('id', sid)
             .single();
 
-        // Create the login account — username = phone number
+        // Create the login account in Supabase users table — username = phone number
         const { data: userAccount, error: userErr } = await supabase
             .from('users')
             .insert({
@@ -257,16 +216,17 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
 
         if (userErr) {
             // Roll back student creation if user creation fails
-            await supabase.from('students').delete().eq('id', student.id);
+            await DataProvider.students.delete(sid, student.id, true, req.user.app_role === 'superadmin');
             console.error('[Students] User account creation failed, rolled back student:', userErr);
             throw userErr;
         }
 
-        // Link user_id back to student record (if column exists)
-        await supabase
-            .from('students')
-            .update({ user_id: userAccount.id })
-            .eq('id', student.id);
+        // Link user_id back to student record (if supported)
+        try {
+            await DataProvider.students.update(sid, student.id, { user_id: userAccount.id }, req.user.app_role === 'superadmin');
+        } catch (e) {
+            // Non-critical
+        }
 
         console.info(`[Students] Created student "${name}" (ID:${student.id}) with login: ${normalizedPhone}`);
 
@@ -292,6 +252,7 @@ router.post('/', requireRole('superadmin', 'schooladmin'), async (req, res) => {
  */
 router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
+        const sid = schoolId(req);
         const updates = {};
         const fieldMap = {
             name: 'name', email: 'email', class: 'class', roll: 'roll',
@@ -311,16 +272,7 @@ router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) =>
             updates.phone = normalizedPhone;
         }
 
-        let query = supabase
-            .from('students')
-            .update(updates)
-            .eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') {
-            query = query.eq('school_id', schoolId(req));
-        }
-
-        const { data, error } = await query.select().single();
-        if (error) throw error;
+        const data = await DataProvider.students.update(sid, req.params.id, updates, req.user.app_role === 'superadmin');
 
         // If class was updated, sync class in user account too
         if (req.body.class !== undefined && data?.phone) {
@@ -340,44 +292,29 @@ router.put('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) =>
 
 /**
  * DELETE /api/students/:id — Soft-delete (archive) a student
- *
- * Sets status = 'inactive'. Historical records (attendance, marks, fees)
- * are preserved. The student is hidden from all normal lists.
- * Superadmin can hard-delete by passing ?hard=true.
  */
 router.delete('/:id', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
+        const sid = schoolId(req);
         const hard = req.query.hard === 'true' && req.user.app_role === 'superadmin';
 
-        if (hard) {
-            let query = supabase.from('students').delete().eq('id', req.params.id);
-            if (req.user.app_role !== 'superadmin') query = query.eq('school_id', schoolId(req));
-            const { error } = await query;
-            if (error) throw error;
-            return res.json({ success: true, message: 'Student permanently deleted' });
-        }
-
-        // Soft delete — set status to inactive (DB only allows 'active'/'inactive')
-        let query = supabase
-            .from('students')
-            .update({ status: 'inactive', updated_at: new Date().toISOString() })
-            .eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', schoolId(req));
-
-        const { data, error } = await query.select('id, name, phone').single();
-        if (error) throw error;
+        const data = await DataProvider.students.delete(sid, req.params.id, hard, req.user.app_role === 'superadmin');
 
         if (!data) {
             return res.status(404).json({ error: 'Student not found' });
         }
 
-        // Also block their login account
+        if (hard) {
+            return res.json({ success: true, message: 'Student permanently deleted' });
+        }
+
+        // Also block their login account in Supabase
         if (data.phone) {
             await supabase
                 .from('users')
                 .update({ status: 'blocked' })
                 .eq('user_id', data.phone)
-                .eq('school_id', schoolId(req) || data.school_id);
+                .eq('school_id', sid || data.school_id);
         }
 
         console.info(`[Students] Archived student ID:${req.params.id} ("${data.name}")`);
@@ -393,22 +330,17 @@ router.delete('/:id', requireRole('superadmin', 'schooladmin'), async (req, res)
  */
 router.post('/:id/restore', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        let query = supabase
-            .from('students')
-            .update({ status: 'active', updated_at: new Date().toISOString() })
-            .eq('id', req.params.id)
-            .eq('status', 'inactive');
-        if (req.user.app_role !== 'superadmin') query = query.eq('school_id', schoolId(req));
+        const sid = schoolId(req);
+        const data = await DataProvider.students.restore(sid, req.params.id, req.user.app_role === 'superadmin');
 
-        const { data, error } = await query.select('id, name, phone').single();
-        if (error || !data) return res.status(404).json({ error: 'Archived student not found' });
+        if (!data) return res.status(404).json({ error: 'Archived student not found' });
 
         if (data.phone) {
             await supabase
                 .from('users')
                 .update({ status: 'active' })
                 .eq('user_id', data.phone)
-                .eq('school_id', schoolId(req) || data.school_id);
+                .eq('school_id', sid || data.school_id);
         }
 
         res.json({ success: true, message: `Student "${data.name}" restored` });
@@ -424,12 +356,10 @@ router.post('/:id/restore', requireRole('superadmin', 'schooladmin'), async (req
  */
 router.post('/:id/reset-password', requireRole('superadmin', 'schooladmin'), async (req, res) => {
     try {
-        let studentQuery = supabase.from('students').select('id, name, phone').eq('id', req.params.id);
-        if (req.user.app_role !== 'superadmin') studentQuery = studentQuery.eq('school_id', schoolId(req));
+        const sid = schoolId(req);
+        const student = await DataProvider.students.getById(sid, req.params.id, req.user.app_role === 'superadmin');
 
-        const { data: student, error: sErr } = await studentQuery.single();
-        if (sErr || !student) return res.status(404).json({ error: 'Student not found' });
-
+        if (!student) return res.status(404).json({ error: 'Student not found' });
         if (!student.phone) return res.status(400).json({ error: 'Student has no phone/username on record' });
 
         const tempPassword = generateTempPassword(student.phone);
@@ -438,7 +368,7 @@ router.post('/:id/reset-password', requireRole('superadmin', 'schooladmin'), asy
             .from('users')
             .update({ password_hash: sha256(tempPassword) })
             .eq('user_id', student.phone)
-            .eq('school_id', schoolId(req));
+            .eq('school_id', sid);
 
         if (pErr) throw pErr;
 

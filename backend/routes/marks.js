@@ -1,9 +1,11 @@
 /**
+ * ============================================================
  * MARKS ROUTES — Scoped Marks Management
+ * ============================================================
  */
 const express = require('express');
 const router = express.Router();
-const supabase = require('../lib/supabase');
+const DataProvider = require('../lib/data-provider');
 const { requireRole } = require('../middleware/auth');
 const { resolveStudent, authorizeStudentAccess } = require('../lib/auth-helpers');
 
@@ -19,7 +21,9 @@ function formatMark(m) {
     const calculatedPct = Math.round((calculatedTotal / 600) * 100);
 
     return {
-        id: m.id, studentId: m.student_id, examName: m.exam_name,
+        id: m.id,
+        studentId: m.student_id,
+        examName: m.exam_name,
         math, english, science, hindi, social, cs,
         total: m.total !== undefined && !isNaN(Number(m.total)) ? Number(m.total) : calculatedTotal,
         percentage: m.percentage !== undefined && !isNaN(Number(m.percentage)) ? Number(m.percentage) : calculatedPct,
@@ -38,14 +42,7 @@ router.get('/me', async (req, res) => {
         const student = await resolveStudent(req);
         if (!student) return res.json([]);
 
-        const { data, error } = await supabase
-            .from('marks')
-            .select('*')
-            .eq('school_id', req.user.schoolId)
-            .eq('student_id', student.id)
-            .order('created_at', { ascending: false });
-
-        if (error) throw error;
+        const data = await DataProvider.marks.list(req.user.schoolId, { studentId: student.id }, false);
         res.json((data || []).map(formatMark));
     } catch (err) {
         console.error('[Marks] GET /me error:', err);
@@ -65,38 +62,18 @@ router.get('/', async (req, res) => {
             const student = await resolveStudent(req);
             if (!student) return res.json([]);
 
-            let query = supabase
-                .from('marks')
-                .select('*')
-                .eq('school_id', schoolId)
-                .eq('student_id', student.id);
-
-            if (req.query.examName) query = query.eq('exam_name', req.query.examName);
-
-            const { data, error } = await query.order('created_at', { ascending: false });
-            if (error) throw error;
+            const data = await DataProvider.marks.list(schoolId, {
+                studentId: student.id,
+                examName: req.query.examName
+            }, false);
 
             return res.json((data || []).map(formatMark));
         }
 
-        let query = supabase
-            .from('marks')
-            .select('*');
-
-        if (req.user.app_role !== 'superadmin') {
-            query = query.eq('school_id', schoolId);
-        }
-
-        if (req.query.studentId) {
-            query = query.eq('student_id', req.query.studentId);
-        }
-
-        if (req.query.examName) {
-            query = query.eq('exam_name', req.query.examName);
-        }
-
-        const { data, error } = await query.order('created_at', { ascending: false });
-        if (error) throw error;
+        const data = await DataProvider.marks.list(schoolId, {
+            studentId: req.query.studentId,
+            examName: req.query.examName
+        }, req.user.app_role === 'superadmin');
 
         res.json((data || []).map(formatMark));
     } catch (err) {
@@ -107,7 +84,6 @@ router.get('/', async (req, res) => {
 
 /**
  * POST /api/marks — Save marks for a student
- * Note: 'total' and 'percentage' may be generated columns in DB — do NOT insert or update them!
  */
 router.post('/', requireRole('superadmin', 'schooladmin', 'teacher'), async (req, res) => {
     try {
@@ -121,42 +97,19 @@ router.post('/', requireRole('superadmin', 'schooladmin', 'teacher'), async (req
             return res.status(400).json({ error: 'studentId and examName are required' });
         }
 
-        const m = Number(math) || 0, e = Number(english) || 0, sc = Number(science) || 0,
-              h = Number(hindi) || 0, so = Number(social) || 0, c = Number(cs) || 0;
+        const result = await DataProvider.marks.upsert(schoolId, {
+            studentId,
+            examName,
+            math,
+            english,
+            science,
+            hindi,
+            social,
+            cs,
+            class: cls
+        });
 
-        const payload = {
-            school_id: schoolId, student_id: studentId, exam_name: examName,
-            math: m, english: e, science: sc,
-            hindi: h, social: so, cs: c,
-            class: cls || null
-        };
-
-        const { data: existingMark } = await supabase
-            .from('marks')
-            .select('id')
-            .eq('school_id', schoolId)
-            .eq('student_id', studentId)
-            .eq('exam_name', examName)
-            .maybeSingle();
-
-        let result;
-        if (existingMark) {
-            result = await supabase
-                .from('marks')
-                .update(payload)
-                .eq('id', existingMark.id)
-                .select()
-                .single();
-        } else {
-            result = await supabase
-                .from('marks')
-                .insert(payload)
-                .select()
-                .single();
-        }
-
-        if (result.error) throw result.error;
-        res.json(formatMark(result.data));
+        res.json(formatMark(result));
     } catch (err) {
         console.error('[Marks] Save error:', err);
         res.status(500).json({ error: 'Failed to save marks' });
